@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+<style>
+  :root {
+    --bg: #03080f; --panel: rgba(8, 24, 38, .72); --line: rgba(0, 200, 255, .22);
+    --cyan: #3fd4ff; --cyan-soft: #9be8ff; --text: #d7f3ff; --dim: #6b8fa3; --gold: #ffc857; --red: #ff5c6c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% 30%, #0a2236 0%, var(--bg) 60%);
+    color: var(--text); font: 15px/1.5 "Segoe UI", Roboto, system-ui, sans-serif;
+    display: grid; grid-template-columns: 1fr 320px; grid-template-rows: auto 1fr auto;
+    grid-template-areas: "top top" "main side" "input side"; overflow: hidden;
+  }
+  body::before { /* HUD grid */
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .25;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px; mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
+  }
+  header {
+    grid-area: top; display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 22px; border-bottom: 1px solid var(--line); letter-spacing: .25em; z-index: 1;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--cyan); text-shadow: 0 0 12px var(--cyan); }
+  .hud { display: flex; gap: 18px; font-size: 12px; color: var(--dim); letter-spacing: .12em; align-items: center; }
+  .hud b { color: var(--cyan-soft); font-weight: 500; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); display: inline-block; margin-right: 6px; }
+  .dot.off { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--cyan); color: var(--cyan); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  main { grid-area: main; display: flex; flex-direction: column; min-height: 0; z-index: 1; }
+  #reactor-wrap { display: flex; justify-content: center; padding: 18px 0 6px; }
+  #reactor { width: 170px; height: 170px; cursor: pointer; position: relative; }
+  #reactor svg { width: 100%; height: 100%; overflow: visible; }
+  .ring { fill: none; stroke: var(--cyan); transform-origin: 100px 100px; }
+  .r1 { stroke-width: 2; stroke-dasharray: 8 6; animation: spin 18s linear infinite; opacity: .7; }
+  .r2 { stroke-width: 6; stroke-dasharray: 40 18; animation: spin 9s linear infinite reverse; opacity: .55; }
+  .r3 { stroke-width: 1.5; stroke-dasharray: 2 4; animation: spin 30s linear infinite; opacity: .6; }
+  .core { fill: url(#coreGrad); filter: drop-shadow(0 0 18px var(--cyan)); transform-origin: 100px 100px; animation: breathe 4s ease-in-out infinite; }
+  #reactor.thinking .r2 { animation-duration: 1.4s; }
+  #reactor.thinking .r1 { animation-duration: 3s; }
+  #reactor.speaking .core { animation: talk .35s ease-in-out infinite alternate; }
+  #reactor.listening .ring { stroke: var(--gold); }
+  #reactor.listening .core { fill: url(#coreGold); filter: drop-shadow(0 0 22px var(--gold)); animation: talk .6s ease-in-out infinite alternate; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breathe { 50% { transform: scale(.92); } }
+  @keyframes talk { from { transform: scale(.85); } to { transform: scale(1.08); } }
+  #state { text-align: center; font-size: 12px; letter-spacing: .3em; color: var(--dim); min-height: 18px; }
+
+  #log { flex: 1; overflow-y: auto; padding: 10px 6% 20px; scroll-behavior: smooth; }
+  .msg { max-width: 760px; margin: 10px auto; display: flex; gap: 10px; animation: fade .3s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  .msg .who { flex: 0 0 64px; font-size: 11px; letter-spacing: .18em; padding-top: 4px; color: var(--dim); }
+  .msg.jarvis .who { color: var(--cyan); }
+  .msg .body { white-space: pre-wrap; word-wrap: break-word; padding: 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); flex: 1; }
+  .msg.user .body { background: rgba(63, 212, 255, .08); }
+  .msg.alert .body { border-color: var(--gold); color: var(--gold); }
+  .msg a { color: var(--cyan-soft); }
+
+  #input { grid-area: input; padding: 12px 6% 18px; display: flex; gap: 10px; z-index: 1; }
+  #text { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; color: var(--text); font: inherit; }
+  #mic { width: 48px; border-radius: 12px; font-size: 20px; }
+  #mic.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgba(255, 200, 87, .4); }
+
+  aside { grid-area: side; border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; z-index: 1; background: rgba(3, 10, 18, .5); }
+  aside h2 { font-size: 11px; letter-spacing: .25em; color: var(--cyan); margin: 18px 0 6px; font-weight: 600; }
+  aside h2:first-child { margin-top: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; color: var(--cyan-soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font-size: 12px; padding: 4px 10px; border-radius: 20px; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin: 6px 0; }
+  .toggle input { accent-color: var(--cyan); width: 18px; height: 18px; }
+  #clock { font-size: 34px; font-weight: 200; color: var(--cyan-soft); letter-spacing: .08em; }
+  #dateline { font-size: 12px; color: var(--dim); letter-spacing: .15em; }
+
+  dialog { background: #071623; color: var(--text); border: 1px solid var(--cyan); border-radius: 14px; padding: 22px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  dialog label { display: block; font-size: 12px; color: var(--dim); margin-top: 12px; letter-spacing: .1em; }
+  dialog input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); font: inherit; margin-top: 4px; }
+  dialog a { color: var(--cyan); }
+
+  @media (max-width: 860px) {
+    body { grid-template-columns: 1fr; grid-template-areas: "top" "main" "input"; }
+    aside { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>J.A.R.V.I.S.</h1>
+  <div class="hud">
+    <span><span class="dot" id="modeDot"></span><b id="mode">CONNECTING</b></span>
+    <button id="settingsBtn" title="Settings">⚙ SETUP</button>
+  </div>
+</header>
+
+<main>
+  <div id="reactor-wrap">
+    <div id="reactor" title="Click to talk" role="button" aria-label="Talk to Jarvis" tabindex="0">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="coreGrad"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#bff3ff"/><stop offset="1" stop-color="#1aa8e0" stop-opacity=".2"/></radialGradient>
+          <radialGradient id="coreGold"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe3a0"/><stop offset="1" stop-color="#e09a1a" stop-opacity=".2"/></radialGradient>
+        </defs>
+        <circle class="ring r3" cx="100" cy="100" r="96"/>
+        <circle class="ring r1" cx="100" cy="100" r="84"/>
+        <circle class="ring r2" cx="100" cy="100" r="66"/>
+        <circle class="core" cx="100" cy="100" r="40"/>
+      </svg>
+    </div>
+  </div>
+  <div id="state">STANDING BY</div>
+  <div id="log" aria-live="polite"></div>
+</main>
+
+<form id="input" autocomplete="off">
+  <input id="text" placeholder="Speak or type a command… (try: what's the weather?)" aria-label="Message">
+  <button type="button" id="mic" title="Hold a conversation by voice">🎙</button>
+  <button type="submit">SEND</button>
+</form>
+
+<aside>
+  <div id="clock">--:--</div>
+  <div id="dateline"></div>
+
+  <h2>CONTROLS</h2>
+  <label class="toggle">Speak replies <input type="checkbox" id="speakToggle" checked></label>
+  <label class="toggle">"Hey Jarvis" wake word <input type="checkbox" id="wakeToggle"></label>
+  <button id="resetBtn" style="width:100%;margin-top:6px">Clear conversation</button>
+
+  <h2>QUICK COMMANDS</h2>
+  <div class="chips" id="chips"></div>
+
+  <h2>TO-DO</h2><div class="card" id="todos">…</div>
+  <h2>REMINDERS</h2><div class="card" id="reminders">…</div>
+  <h2>NOTES</h2><div class="card" id="notes">…</div>
+</aside>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <strong style="color:var(--cyan);letter-spacing:.2em">SETTINGS</strong>
+    <label>YOUR NAME <input name="user_name"></label>
+    <label>HOW SHOULD I ADDRESS YOU <input name="honorific" placeholder="sir"></label>
+    <label>HOME CITY (FOR WEATHER) <input name="city"></label>
+    <label>GEMINI API KEY <input name="gemini_api_key" type="password" placeholder="leave blank to keep current"></label>
+    <p style="font-size:12px;color:var(--dim)">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="save" id="saveSettings">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $("log"), reactor = $("reactor"), stateEl = $("state");
+let status = { honorific: "sir" };
+let busy = false, speaking = false;
+
+function setState(cls, label) {
+  reactor.className = cls || "";
+  stateEl.textContent = label || "STANDING BY";
+}
+
+function addMsg(kind, text) {
+  const row = document.createElement("div");
+  row.className = "msg " + kind;
+  const who = document.createElement("div");
+  who.className = "who";
+  who.textContent = kind === "user" ? "YOU" : kind === "alert" ? "ALERT" : "JARVIS";
+  const body = document.createElement("div");
+  body.className = "body";
+  // Turn URLs into links, building nodes safely (no innerHTML).
+  text.split(/(https?:\/\/[^\s)]+)/g).forEach((part, i) => {
+    if (i % 2) {
+      const a = document.createElement("a");
+      a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener";
+      body.appendChild(a);
+    } else body.appendChild(document.createTextNode(part));
+  });
+  row.append(who, body);
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ---------- speech output ----------
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find(v => /en-GB/i.test(v.lang) && /male|daniel|arthur|george|google uk english male/i.test(v.name))
+       || vs.find(v => /en-GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function speak(text) {
+  return new Promise((resolve) => {
+    if (!$("speakToggle").checked || !("speechSynthesis" in window)) return resolve();
+    const clean = text.replace(/https?:\/\/\S+/g, "link").replace(/[*_`#]/g, "");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    if (voice) u.voice = voice;
+    u.rate = 1.02; u.pitch = 0.9;
+    speaking = true;
+    stopRecognition();
+    setState("speaking", "SPEAKING");
+    const done = () => { speaking = false; setState(); resolve(); resumeWake(); };
+    u.onend = done; u.onerror = done;
+    speechSynthesis.speak(u);
+  });
+}
+
+// ---------- talking to the server ----------
+async function api(path, body) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  busy = true;
+  addMsg("user", text);
+  setState("thinking", "PROCESSING");
+  try {
+    const { reply, error } = await api("/api/chat", { message: text });
+    const out = reply || ("Error: " + error);
+    addMsg("jarvis", out);
+    refreshLists();
+    busy = false;
+    await speak(out);
+  } catch (e) {
+    addMsg("alert", "I've lost contact with my core systems. Is the Python server still running?");
+  } finally {
+    busy = false;
+    if (!speaking) setState();
+  }
+}
+
+$("input").addEventListener("submit", (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; send(t); });
+
+// ---------- speech input (Chrome Web Speech API) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, mode = null; // mode: "command" | "wake"
+
+function stopRecognition() { if (rec) { try { rec.abort(); } catch (e) {} } rec = null; $("mic").classList.remove("on"); }
+
+function listen(kind) {
+  if (!SR) { addMsg("alert", "Voice input needs Google Chrome. You can still type."); return; }
+  stopRecognition();
+  mode = kind;
+  const me = rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.continuous = kind === "wake";
+  let finalText = "";
+  rec.onresult = (ev) => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) finalText += t; else interim += t;
+    }
+    if (kind === "command") {
+      $("text").value = finalText + interim;
+    } else if (finalText) {
+      const m = finalText.toLowerCase().match(/\b(?:hey |ok |okay )?jarvis\b[,.!]?\s*(.*)/);
+      finalText = "";
+      if (m) {
+        const cmd = m[1].trim();
+        if (cmd) { stopRecognition(); send(cmd); }
+        else { speak("Yes, " + status.honorific + "?").then(() => listen("command")); }
+      }
+    }
+  };
+  rec.onerror = (ev) => {
+    if (ev.error === "not-allowed") { addMsg("alert", "Microphone permission was denied. Click the lock icon in the address bar to allow it."); $("wakeToggle").checked = false; }
+  };
+  rec.onend = () => {
+    $("mic").classList.remove("on");
+    if (kind === "command") {
+      if (rec === me) rec = null;
+      setState();
+      const t = $("text").value; $("text").value = "";
+      if (t.trim()) send(t); else resumeWake();
+    } else if (rec === me && $("wakeToggle").checked && !speaking && !busy) {
+      try { me.start(); } catch (e) {} // Chrome ends continuous sessions periodically; keep listening
+    }
+  };
+  rec.start();
+  if (kind === "command") { $("mic").classList.add("on"); setState("listening", "LISTENING"); }
+  else stateEl.textContent = 'SAY "JARVIS…"';
+}
+
+function resumeWake() { if ($("wakeToggle").checked && !speaking && !busy && !rec) listen("wake"); }
+
+$("mic").onclick = () => (rec && mode === "command") ? stopRecognition() : listen("command");
+reactor.onclick = () => listen("command");
+reactor.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen("command"); } };
+$("wakeToggle").onchange = (e) => { if (e.target.checked) listen("wake"); else { stopRecognition(); setState(); } };
+document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.code === "Space") { e.preventDefault(); listen("command"); } });
+
+// ---------- side panel ----------
+const CHIPS = ["What's the weather?", "Today's news", "What's on my to-do list?", "Tell me a joke",
+  "Set a timer for 5 minutes", "System status", "Open YouTube", "What can you do?"];
+CHIPS.forEach(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); $("chips").appendChild(b); });
+
+async function refreshLists() {
+  try {
+    const l = await api("/api/lists");
+    $("todos").textContent = l.todos; $("notes").textContent = l.notes; $("reminders").textContent = l.reminders;
+  } catch (e) {}
+}
+
+function tick() {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("dateline").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
+}
+setInterval(tick, 1000); tick();
+
+async function pollEvents() {
+  try {
+    const { events } = await api("/api/events");
+    for (const e of events) {
+      addMsg("alert", e);
+      if ("Notification" in window && Notification.permission === "granted") new Notification("J.A.R.V.I.S.", { body: e });
+      await speak("Pardon the interruption, " + status.honorific + ". " + e);
+      refreshLists();
+    }
+  } catch (e) {}
+}
+setInterval(pollEvents, 3000);
+
+// ---------- settings ----------
+$("settingsBtn").onclick = () => {
+  const f = $("settingsForm");
+  f.user_name.value = status.user_name || ""; f.honorific.value = status.honorific || "sir"; f.city.value = status.city || "";
+  f.gemini_api_key.value = "";
+  $("settings").showModal();
+};
+$("settings").addEventListener("close", async () => {
+  if ($("settings").returnValue !== "save") return;
+  const f = $("settingsForm");
+  status = await api("/api/settings", { user_name: f.user_name.value, honorific: f.honorific.value || "sir",
+    city: f.city.value, gemini_api_key: f.gemini_api_key.value });
+  showStatus();
+  addMsg("jarvis", `Settings updated. Brain: ${status.mode}.`);
+});
+$("resetBtn").onclick = async () => { await api("/api/reset", {}); log.replaceChildren(); addMsg("jarvis", "Conversation cleared, " + status.honorific + "."); };
+
+function showStatus() {
+  $("mode").textContent = status.mode.toUpperCase();
+  $("modeDot").classList.toggle("off", status.mode !== "Gemini AI");
+}
+
+(async function boot() {
+  try { status = await api("/api/status"); } catch (e) { addMsg("alert", "Cannot reach the Jarvis server."); return; }
+  showStatus();
+  refreshLists();
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  const h = new Date().getHours();
+  const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  let greet = `Good ${part}, ${status.user_name || status.honorific}. J.A.R.V.I.S. online and at your service.`;
+  if (!status.has_key) greet += " I'm running in offline mode. Add a Gemini API key in Setup to unlock my full intelligence.";
+  else if (status.error) greet += " Note: Gemini reported a problem, so I'm in offline mode: " + status.error;
+  addMsg("jarvis", greet);
+  addMsg("jarvis", "Tip: click the reactor or press Ctrl+Space to talk, or turn on the \"Hey Jarvis\" wake word.");
+})();
+</script>
+</body>
+</html>
