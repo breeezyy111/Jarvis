@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<!-- J.A.R.V.I.S. browser edition: double-click this file to open it in Chrome. No install needed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+<style>
+  :root {
+    --bg: #03080f; --panel: rgba(8, 24, 38, .72); --line: rgba(0, 200, 255, .22);
+    --cyan: #3fd4ff; --cyan-soft: #9be8ff; --text: #d7f3ff; --dim: #6b8fa3; --gold: #ffc857; --red: #ff5c6c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% 30%, #0a2236 0%, var(--bg) 60%);
+    color: var(--text); font: 15px/1.5 "Segoe UI", Roboto, system-ui, sans-serif;
+    display: grid; grid-template-columns: 1fr 320px; grid-template-rows: auto 1fr auto;
+    grid-template-areas: "top top" "main side" "input side"; overflow: hidden;
+  }
+  body::before { /* HUD grid */
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .25;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px; mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
+  }
+  header {
+    grid-area: top; display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 22px; border-bottom: 1px solid var(--line); letter-spacing: .25em; z-index: 1;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--cyan); text-shadow: 0 0 12px var(--cyan); }
+  .hud { display: flex; gap: 18px; font-size: 12px; color: var(--dim); letter-spacing: .12em; align-items: center; }
+  .hud b { color: var(--cyan-soft); font-weight: 500; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); display: inline-block; margin-right: 6px; }
+  .dot.off { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--cyan); color: var(--cyan); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  main { grid-area: main; display: flex; flex-direction: column; min-height: 0; z-index: 1; }
+  #reactor-wrap { display: flex; justify-content: center; padding: 18px 0 6px; }
+  #reactor { width: 170px; height: 170px; cursor: pointer; position: relative; }
+  #reactor svg { width: 100%; height: 100%; overflow: visible; }
+  .ring { fill: none; stroke: var(--cyan); transform-origin: 100px 100px; }
+  .r1 { stroke-width: 2; stroke-dasharray: 8 6; animation: spin 18s linear infinite; opacity: .7; }
+  .r2 { stroke-width: 6; stroke-dasharray: 40 18; animation: spin 9s linear infinite reverse; opacity: .55; }
+  .r3 { stroke-width: 1.5; stroke-dasharray: 2 4; animation: spin 30s linear infinite; opacity: .6; }
+  .core { fill: url(#coreGrad); filter: drop-shadow(0 0 18px var(--cyan)); transform-origin: 100px 100px; animation: breathe 4s ease-in-out infinite; }
+  #reactor.thinking .r2 { animation-duration: 1.4s; }
+  #reactor.thinking .r1 { animation-duration: 3s; }
+  #reactor.speaking .core { animation: talk .35s ease-in-out infinite alternate; }
+  #reactor.listening .ring { stroke: var(--gold); }
+  #reactor.listening .core { fill: url(#coreGold); filter: drop-shadow(0 0 22px var(--gold)); animation: talk .6s ease-in-out infinite alternate; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breathe { 50% { transform: scale(.92); } }
+  @keyframes talk { from { transform: scale(.85); } to { transform: scale(1.08); } }
+  #state { text-align: center; font-size: 12px; letter-spacing: .3em; color: var(--dim); min-height: 18px; }
+
+  #log { flex: 1; overflow-y: auto; padding: 10px 6% 20px; scroll-behavior: smooth; }
+  .msg { max-width: 760px; margin: 10px auto; display: flex; gap: 10px; animation: fade .3s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  .msg .who { flex: 0 0 64px; font-size: 11px; letter-spacing: .18em; padding-top: 4px; color: var(--dim); }
+  .msg.jarvis .who { color: var(--cyan); }
+  .msg .body { white-space: pre-wrap; word-wrap: break-word; padding: 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); flex: 1; }
+  .msg.user .body { background: rgba(63, 212, 255, .08); }
+  .msg.alert .body { border-color: var(--gold); color: var(--gold); }
+  .msg a { color: var(--cyan-soft); }
+
+  #input { grid-area: input; padding: 12px 6% 18px; display: flex; gap: 10px; z-index: 1; }
+  #text { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; color: var(--text); font: inherit; }
+  #mic { width: 48px; border-radius: 12px; font-size: 20px; }
+  #mic.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgba(255, 200, 87, .4); }
+
+  aside { grid-area: side; border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; z-index: 1; background: rgba(3, 10, 18, .5); }
+  aside h2 { font-size: 11px; letter-spacing: .25em; color: var(--cyan); margin: 18px 0 6px; font-weight: 600; }
+  aside h2:first-child { margin-top: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; color: var(--cyan-soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font-size: 12px; padding: 4px 10px; border-radius: 20px; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin: 6px 0; }
+  .toggle input { accent-color: var(--cyan); width: 18px; height: 18px; }
+  #clock { font-size: 34px; font-weight: 200; color: var(--cyan-soft); letter-spacing: .08em; }
+  #dateline { font-size: 12px; color: var(--dim); letter-spacing: .15em; }
+
+  dialog { background: #071623; color: var(--text); border: 1px solid var(--cyan); border-radius: 14px; padding: 22px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  dialog label { display: block; font-size: 12px; color: var(--dim); margin-top: 12px; letter-spacing: .1em; }
+  dialog input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); font: inherit; margin-top: 4px; }
+  dialog a { color: var(--cyan); }
+
+  @media (max-width: 860px) {
+    body { grid-template-columns: 1fr; grid-template-areas: "top" "main" "input"; }
+    aside { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>J.A.R.V.I.S.</h1>
+  <div class="hud">
+    <span><span class="dot" id="modeDot"></span><b id="mode">CONNECTING</b></span>
+    <button id="settingsBtn" title="Settings">⚙ SETUP</button>
+  </div>
+</header>
+
+<main>
+  <div id="reactor-wrap">
+    <div id="reactor" title="Click to talk" role="button" aria-label="Talk to Jarvis" tabindex="0">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="coreGrad"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#bff3ff"/><stop offset="1" stop-color="#1aa8e0" stop-opacity=".2"/></radialGradient>
+          <radialGradient id="coreGold"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe3a0"/><stop offset="1" stop-color="#e09a1a" stop-opacity=".2"/></radialGradient>
+        </defs>
+        <circle class="ring r3" cx="100" cy="100" r="96"/>
+        <circle class="ring r1" cx="100" cy="100" r="84"/>
+        <circle class="ring r2" cx="100" cy="100" r="66"/>
+        <circle class="core" cx="100" cy="100" r="40"/>
+      </svg>
+    </div>
+  </div>
+  <div id="state">STANDING BY</div>
+  <div id="log" aria-live="polite"></div>
+</main>
+
+<form id="input" autocomplete="off">
+  <input id="text" placeholder="Speak or type a command… (try: what's the weather?)" aria-label="Message">
+  <button type="button" id="mic" title="Hold a conversation by voice">🎙</button>
+  <button type="submit">SEND</button>
+</form>
+
+<aside>
+  <div id="clock">--:--</div>
+  <div id="dateline"></div>
+
+  <h2>CONTROLS</h2>
+  <label class="toggle">Speak replies <input type="checkbox" id="speakToggle" checked></label>
+  <label class="toggle">"Hey Jarvis" wake word <input type="checkbox" id="wakeToggle"></label>
+  <button id="resetBtn" style="width:100%;margin-top:6px">Clear conversation</button>
+
+  <h2>QUICK COMMANDS</h2>
+  <div class="chips" id="chips"></div>
+
+  <h2>TO-DO</h2><div class="card" id="todos">…</div>
+  <h2>REMINDERS</h2><div class="card" id="reminders">…</div>
+  <h2>NOTES</h2><div class="card" id="notes">…</div>
+</aside>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <strong style="color:var(--cyan);letter-spacing:.2em">SETTINGS</strong>
+    <label>YOUR NAME <input name="user_name"></label>
+    <label>HOW SHOULD I ADDRESS YOU <input name="honorific" placeholder="sir"></label>
+    <label>HOME CITY (FOR WEATHER) <input name="city"></label>
+    <label>GEMINI API KEY <input name="gemini_api_key" type="password" placeholder="paste your key here"></label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="clear_key" style="width:auto;margin:0"> REMOVE SAVED KEY</label>
+    <p style="font-size:12px;color:var(--dim)">Your key and data are saved only in this browser. Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="save" id="saveSettings">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// J.A.R.V.I.S. - standalone browser edition. Everything runs inside Chrome:
+// no Python, no Linux, no install. Data is saved in this browser (localStorage).
+"use strict";
+const $ = (id) => document.getElementById(id);
+const TZ = "America/New_York"; // Jarvis always uses US Eastern time
+const log = $("log"), reactor = $("reactor"), stateEl = $("state");
+let busy = false, speaking = false;
+
+// ======================================================================
+// Storage
+// ======================================================================
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem("jarvis." + key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+  set(key, value) { localStorage.setItem("jarvis." + key, JSON.stringify(value)); },
+};
+let settings = Object.assign({ user_name: "", honorific: "sir", city: "", gemini_api_key: "", model: "gemini-flash-latest" }, store.get("settings", {}));
+const title = () => settings.honorific || "sir";
+
+// ======================================================================
+// Eastern time helpers
+// ======================================================================
+function tzParts(t = Date.now()) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "long" }).formatToParts(new Date(t))) p[x.type] = x.value;
+  return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour, mi: +p.minute, s: +p.second, wd: p.weekday };
+}
+function tzOffset(t) { const p = tzParts(t); return Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s) - Math.floor(t / 1000) * 1000; }
+function easternToEpoch(y, mo, d, h, mi) { const g = Date.UTC(y, mo - 1, d, h, mi); let t = g - tzOffset(g); return g - tzOffset(t); }
+const fmt = (t, opts) => new Date(t).toLocaleString("en-US", { timeZone: TZ, ...opts });
+const tzName = (t = Date.now()) => fmt(t, { timeZoneName: "short" }).split(" ").pop();
+const timeStr = (t) => fmt(t, { hour: "numeric", minute: "2-digit" }) + " " + tzName(t);
+const dayNum = (y, mo, d) => Math.round(Date.UTC(y, mo - 1, d) / 86400000);
+
+// ======================================================================
+// Calculator (a safe parser: never uses eval)
+// ======================================================================
+const MATH_FUNCS = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos,
+  atan: Math.atan, log: Math.log10, log10: Math.log10, ln: Math.log, log2: Math.log2, exp: Math.exp, abs: Math.abs,
+  round: Math.round, floor: Math.floor, ceil: Math.ceil, min: Math.min, max: Math.max,
+  factorial: (n) => { if (n < 0 || n > 170 || !Number.isInteger(n)) throw Error("bad factorial"); let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; } };
+const MATH_CONSTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
+
+function calcEval(src) {
+  let s = src.toLowerCase().trim().replace(/[?=]+$/, "").replace(/^(what is|what's|calculate|compute)\s+/, "");
+  s = s.replace(/([\d.]+)\s*%\s*of\s*([\d.]+)/g, "($1/100*$2)");
+  const words = [["multiplied by", "*"], ["divided by", "/"], ["to the power of", "^"], ["plus", "+"], ["minus", "-"],
+    ["times", "*"], ["over", "/"], ["squared", "^2"], ["cubed", "^3"], ["x", "*"], ["×", "*"], ["÷", "/"]];
+  for (const [w, r] of words) s = s.replace(new RegExp(`(?<![a-z])${w}(?![a-z])`, "g"), r);
+  s = s.replace(/\*\*/g, "^").replace(/,/g, "");
+  const toks = s.match(/\d+\.?\d*|\.\d+|[a-z_]\w*|[-+*/%^()!]/g) || [];
+  if (toks.join("") !== s.replace(/\s+/g, "")) throw Error("unexpected characters");
+  let i = 0;
+  const peek = () => toks[i], next = () => toks[i++];
+  const expect = (t) => { if (next() !== t) throw Error("expected " + t); };
+  function expr() { let v = term(); while (peek() === "+" || peek() === "-") v = next() === "+" ? v + term() : v - term(); return v; }
+  function term() {
+    let v = unary();
+    while (["*", "/", "%"].includes(peek())) {
+      const op = next(), r = unary();
+      if ((op === "/" || op === "%") && r === 0) throw Error("divzero");
+      v = op === "*" ? v * r : op === "/" ? v / r : v % r;
+    }
+    return v;
+  }
+  function unary() { if (peek() === "-") { next(); return -unary(); } if (peek() === "+") { next(); return unary(); } return power(); }
+  function power() {
+    let v = postfix();
+    if (peek() === "^") { next(); const r = unary(); if (Math.abs(r) > 1000) throw Error("too big"); v = Math.pow(v, r); }
+    return v;
+  }
+  function postfix() { let v = primary(); while (peek() === "!") { next(); v = MATH_FUNCS.factorial(v); } return v; }
+  function primary() {
+    const t = next();
+    if (t === undefined) throw Error("incomplete");
+    if (/^[\d.]/.test(t)) return parseFloat(t);
+    if (t === "(") { const v = expr(); expect(")"); return v; }
+    if (t in MATH_CONSTS) return MATH_CONSTS[t];
+    if (t in MATH_FUNCS) {
+      expect("("); const args = [expr()];
+      while (peek() === ",") { next(); args.push(expr()); }
+      expect(")"); return MATH_FUNCS[t](...args);
+    }
+    throw Error("unknown " + t);
+  }
+  const v = expr();
+  if (i !== toks.length) throw Error("trailing input");
+  return v;
+}
+
+// ======================================================================
+// Unit tables
+// ======================================================================
+const UNITS = {};
+const addUnits = (kind, factor, ...names) => names.forEach((n) => UNITS[n] = [kind, factor]);
+addUnits("length", 0.001, "mm"); addUnits("length", 0.01, "cm", "centimeters"); addUnits("length", 1, "m", "meter", "meters");
+addUnits("length", 1000, "km", "kilometers"); addUnits("length", 0.0254, "in", "inch", "inches");
+addUnits("length", 0.3048, "ft", "foot", "feet"); addUnits("length", 0.9144, "yd", "yard", "yards");
+addUnits("length", 1609.344, "mi", "mile", "miles");
+addUnits("mass", 0.001, "g", "gram", "grams"); addUnits("mass", 1, "kg", "kilograms");
+addUnits("mass", 0.45359237, "lb", "lbs", "pound", "pounds"); addUnits("mass", 0.028349523, "oz", "ounce", "ounces");
+addUnits("volume", 0.001, "ml"); addUnits("volume", 1, "l", "liter", "liters");
+addUnits("volume", 3.785411784, "gal", "gallon", "gallons"); addUnits("volume", 0.2365882365, "cup", "cups");
+addUnits("speed", 0.44704, "mph"); addUnits("speed", 1 / 3.6, "kph", "km/h"); addUnits("speed", 1, "m/s");
+const TEMPS = { c: "c", celsius: "c", f: "f", fahrenheit: "f", k: "k", kelvin: "k" };
+
+const WEATHER_CODES = { 0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "freezing fog",
+  51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 61: "light rain", 63: "rain", 65: "heavy rain", 66: "freezing rain",
+  67: "heavy freezing rain", 71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "rain showers",
+  81: "heavy showers", 82: "violent showers", 85: "snow showers", 86: "heavy snow showers", 95: "thunderstorm",
+  96: "thunderstorm with hail", 99: "severe thunderstorm with hail" };
+
+const SITES = { youtube: "https://www.youtube.com", google: "https://www.google.com", gmail: "https://mail.google.com",
+  drive: "https://drive.google.com", docs: "https://docs.google.com", classroom: "https://classroom.google.com",
+  maps: "https://maps.google.com", calendar: "https://calendar.google.com", github: "https://github.com",
+  wikipedia: "https://www.wikipedia.org", netflix: "https://www.netflix.com", spotify: "https://open.spotify.com",
+  reddit: "https://www.reddit.com", twitter: "https://x.com", x: "https://x.com", amazon: "https://www.amazon.com",
+  chatgpt: "https://chatgpt.com", gemini: "https://gemini.google.com", news: "https://news.google.com",
+  translate: "https://translate.google.com" };
+
+const JOKES = [
+  "I would tell you a UDP joke, but you might not get it.",
+  "Why do programmers prefer dark mode? Because light attracts bugs.",
+  "I told my computer I needed a break, and it said: 'No problem, I'll go to sleep.'",
+  "There are 10 kinds of people: those who understand binary and those who don't.",
+  "Why did the AI cross the road? It was trained on data from the other side.",
+  "I asked Mr. Stark for a raise. He upgraded my firmware instead.",
+  "Why was the robot so bad at soccer? It kept booting the ball.",
+];
+const FACTS = [
+  "Honey never spoils; edible honey has been found in 3,000-year-old Egyptian tombs.",
+  "Octopuses have three hearts and blue blood.",
+  "A day on Venus is longer than a year on Venus.",
+  "Bananas are berries, but strawberries aren't.",
+];
+
+async function getJSON(url, timeout = 10000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw Object.assign(Error("HTTP " + r.status), { status: r.status });
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+const offlineMsg = (what) => `I couldn't reach the ${what} service. Check the internet connection.`;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+// Opens a link. Chrome blocks pop-ups that aren't triggered by a click, so if it's
+// blocked we show the link in the chat for one click.
+function openUrl(url, label) {
+  const w = window.open(url, "_blank");
+  if (w) { try { w.opener = null; } catch (e) {} return `${label}.`; }
+  return `${label}. Chrome blocked the new tab, so click this link: ${url}`;
+}
+
+// ======================================================================
+// TOOLS: each has a description and parameters (for Gemini) and a function.
+// ======================================================================
+const S = "STRING", N = "NUMBER", I = "INTEGER";
+const TOOLS = {
+  get_current_time: { description: "Get the current date and time (US Eastern).", params: {},
+    fn: () => { const t = Date.now(); return `It is ${timeStr(t)} on ${fmt(t, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}.`; } },
+
+  days_until: { description: "Count days from today until a date.",
+    params: { date: [S, "Target date as YYYY-MM-DD, or MM-DD for the next occurrence (e.g. a birthday)."] },
+    fn: ({ date }) => {
+      const t = tzParts(), today = dayNum(t.y, t.mo, t.d);
+      let y, mo, d, m;
+      if ((m = String(date).trim().match(/^(\d{1,2})-(\d{1,2})$/))) {
+        [mo, d] = [+m[1], +m[2]]; y = t.y;
+        if (dayNum(y, mo, d) < today) y++;
+      } else if ((m = String(date).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { [y, mo, d] = [+m[1], +m[2], +m[3]]; }
+      else return "Please give the date as YYYY-MM-DD or MM-DD.";
+      const label = new Date(Date.UTC(y, mo - 1, d, 12)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+      const delta = dayNum(y, mo, d) - today;
+      if (delta === 0) return `${label} is today.`;
+      return delta < 0 ? `${label} was ${-delta} days ago.` : `There are ${delta} days until ${label}.`;
+    } },
+
+  calculate: { description: "Evaluate a math expression exactly, e.g. 'sqrt(144) + 2^10' or '15% of 80'.",
+    params: { expression: [S, "The expression. Supports + - * / ^ %, parentheses, sqrt, sin, cos, tan, log, ln, pi, e, factorial, !"] },
+    fn: ({ expression }) => {
+      try {
+        let v = calcEval(String(expression));
+        if (!isFinite(v)) throw Error("not finite");
+        v = Math.round(v * 1e10) / 1e10;
+        return `${String(expression).trim()} = ${Number.isInteger(v) ? v.toLocaleString("en-US") : v}`;
+      } catch (e) {
+        return e.message === "divzero" ? "Dividing by zero, I'm afraid, is beyond even me." : `I couldn't evaluate '${expression}'.`;
+      }
+    } },
+
+  convert_units: { description: "Convert between units of length, mass, volume, speed or temperature.",
+    params: { value: [N, "The number to convert."], from_unit: [S, "e.g. 'miles', 'kg', 'F'"], to_unit: [S, "e.g. 'km', 'lb', 'C'"] },
+    fn: ({ value, from_unit, to_unit }) => {
+      const f = String(from_unit).toLowerCase().trim(), t = String(to_unit).toLowerCase().trim();
+      value = Number(value);
+      if (TEMPS[f] && TEMPS[t]) {
+        const a = TEMPS[f], b = TEMPS[t];
+        const c = { c: value, f: (value - 32) * 5 / 9, k: value - 273.15 }[a];
+        const out = { c, f: c * 9 / 5 + 32, k: c + 273.15 }[b];
+        return `${value}°${a.toUpperCase()} = ${out.toFixed(2)}°${b.toUpperCase()}`;
+      }
+      if (!UNITS[f] || !UNITS[t]) return `I don't know how to convert ${from_unit} to ${to_unit}.`;
+      if (UNITS[f][0] !== UNITS[t][0]) return `Cannot convert ${UNITS[f][0]} into ${UNITS[t][0]}.`;
+      const out = value * UNITS[f][1] / UNITS[t][1];
+      return `${value} ${from_unit} = ${Number(out.toPrecision(4)).toLocaleString("en-US")} ${to_unit}`;
+    } },
+
+  convert_currency: { description: "Convert money between currencies using live exchange rates.",
+    params: { amount: [N, "How much money."], from_currency: [S, "3-letter code, e.g. USD"], to_currency: [S, "3-letter code, e.g. EUR"] },
+    fn: async ({ amount, from_currency, to_currency }) => {
+      const f = String(from_currency).toUpperCase().trim(), t = String(to_currency).toUpperCase().trim();
+      let data;
+      try { data = await getJSON("https://open.er-api.com/v6/latest/" + encodeURIComponent(f)); } catch (e) { return offlineMsg("exchange-rate"); }
+      const rate = data.rates && data.rates[t];
+      if (data.result !== "success" || rate == null) return `I don't have a rate for ${f} to ${t}.`;
+      const money = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `${money(+amount)} ${f} = ${money(amount * rate)} ${t} (rate ${rate.toFixed(4)})`;
+    } },
+
+  get_weather: { description: "Get current weather and a 3-day forecast for a city.",
+    params: { city: [S, "City name, e.g. 'London' or 'Austin, Texas'. Empty for the user's home city."] }, optional: ["city"],
+    fn: async ({ city = "" }) => {
+      city = String(city).trim() || settings.city;
+      if (!city) return "Which city? You can set a home city in Setup.";
+      let place, wx;
+      try {
+        const geo = await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=5&name=" + encodeURIComponent(city.split(",")[0].trim()));
+        const results = geo.results || [];
+        if (!results.length) return `I couldn't find a place called ${city}.`;
+        place = results[0];
+        if (city.includes(",")) {
+          const hint = city.split(",").slice(1).join(",").trim().toLowerCase();
+          place = results.find((r) => `${r.admin1 || ""} ${r.country || ""} ${r.country_code || ""}`.toLowerCase().includes(hint)) || place;
+        }
+        const us = place.country_code === "US";
+        wx = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude +
+          "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
+          "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+          `&temperature_unit=${us ? "fahrenheit" : "celsius"}&wind_speed_unit=${us ? "mph" : "kmh"}&timezone=auto&forecast_days=3`);
+        wx.us = us;
+      } catch (e) { return offlineMsg("weather"); }
+      const deg = wx.us ? "°F" : "°C", c = wx.current, d = wx.daily, r = Math.round;
+      const where = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
+      const out = [`Weather in ${where}: ${WEATHER_CODES[c.weather_code] || "unknown"}, ${r(c.temperature_2m)}${deg} ` +
+        `(feels like ${r(c.apparent_temperature)}${deg}), humidity ${c.relative_humidity_2m}%, wind ${r(c.wind_speed_10m)} ${wx.us ? "mph" : "km/h"}.`];
+      d.time.forEach((day, i) => {
+        const label = i === 0 ? "Today" : new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+        out.push(`${label}: ${WEATHER_CODES[d.weather_code[i]] || "?"}, high ${r(d.temperature_2m_max[i])}${deg}, low ${r(d.temperature_2m_min[i])}${deg}, ${d.precipitation_probability_max[i] || 0}% chance of rain.`);
+      });
+      return out.join("\n");
+    } },
+
+  web_search: { description: "Search the web (Google) for current information, facts, sports scores, events, prices, etc.",
+    params: { query: [S, "What to search for."] },
+    fn: async ({ query }) => {
+      if (settings.gemini_api_key) {
+        try { return await geminiSearch(`Search the web and give a concise, factual answer with key details and dates: ${query}`); } catch (e) {}
+      }
+      return TOOLS.wikipedia_summary.fn({ topic: query });
+    } },
+
+  get_news: { description: "Get today's top news headlines, optionally about a topic.",
+    params: { topic: [S, "e.g. 'technology' or 'NASA'. Empty for top headlines."] }, optional: ["topic"],
+    fn: async ({ topic = "" }) => {
+      if (!settings.gemini_api_key) return "News needs a Gemini API key (add one in Setup). Opening Google News instead. " + openUrl("https://news.google.com", "Google News");
+      try {
+        const today = fmt(Date.now(), { month: "long", day: "numeric", year: "numeric" });
+        return await geminiSearch(`List the 5 most important news headlines ${topic ? "about " + topic + " " : ""}from today, ${today}, as a numbered list, one short sentence each.`);
+      } catch (e) { return offlineMsg("news"); }
+    } },
+
+  wikipedia_summary: { description: "Get a short encyclopedia summary of a person, place, thing or idea from Wikipedia.",
+    params: { topic: [S, "The subject."] },
+    fn: async ({ topic }) => {
+      try {
+        const hits = await getJSON("https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search=" + encodeURIComponent(topic));
+        if (!hits[1] || !hits[1].length) return `Wikipedia has nothing on '${topic}'.`;
+        const data = await getJSON("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(hits[1][0].replace(/ /g, "_")));
+        return `${data.title}: ${data.extract || "No summary available."}`;
+      } catch (e) { return offlineMsg("Wikipedia"); }
+    } },
+
+  define_word: { description: "Look up the dictionary definition of an English word.", params: { word: [S, "The word."] },
+    fn: async ({ word }) => {
+      let data;
+      try { data = await getJSON("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(String(word).trim())); }
+      catch (e) { return e.status === 404 ? `I couldn't find a definition for '${word}'.` : offlineMsg("dictionary"); }
+      const entry = data[0], lines = [`${entry.word} ${entry.phonetic || ""}`.trim()];
+      for (const m of (entry.meanings || []).slice(0, 3)) {
+        const d = m.definitions[0];
+        lines.push(`(${m.partOfSpeech}) ${d.definition}` + (d.example ? ` Example: "${d.example}"` : ""));
+      }
+      return lines.join("\n");
+    } },
+
+  get_random_fact: { description: "Tell the user a random interesting fact.", params: {},
+    fn: async () => { try { return (await getJSON("https://uselessfacts.jsph.pl/api/v2/facts/random?language=en", 4000)).text; } catch (e) { return pick(FACTS); } } },
+
+  add_note: { description: "Save a note for the user.", params: { text: [S, "The note's content."] },
+    fn: ({ text }) => { const notes = store.get("notes", []); notes.push({ text, created: Date.now() }); store.set("notes", notes); return `Note #${notes.length} saved: ${text}`; } },
+  list_notes: { description: "List all saved notes.", params: {},
+    fn: () => { const n = store.get("notes", []); return n.length ? "Your notes:\n" + n.map((x, i) => `${i + 1}. ${x.text} (${fmt(x.created, { month: "short", day: "numeric" })}, ${timeStr(x.created)})`).join("\n") : "You have no notes."; } },
+  delete_note: { description: "Delete a note by its number.", params: { number: [I, "Note number, starting at 1."] },
+    fn: ({ number }) => { const n = store.get("notes", []); if (!(number >= 1 && number <= n.length)) return `There is no note #${number}.`; const [x] = n.splice(number - 1, 1); store.set("notes", n); return `Deleted note: ${x.text}`; } },
+
+  add_todo: { description: "Add a task to the to-do list.", params: { task: [S, "What needs doing."] },
+    fn: ({ task }) => { const t = store.get("todos", []); t.push({ task, done: false }); store.set("todos", t); return `Added to your to-do list: ${task}`; } },
+  list_todos: { description: "Show the to-do list.", params: {},
+    fn: () => { const t = store.get("todos", []); if (!t.length) return "Your to-do list is empty."; return `To-do list (${t.filter((x) => !x.done).length} remaining):\n` + t.map((x, i) => `${i + 1}. [${x.done ? "x" : " "}] ${x.task}`).join("\n"); } },
+  complete_todo: { description: "Mark a to-do item as done.", params: { number: [I, "Task number, starting at 1."] },
+    fn: ({ number }) => { const t = store.get("todos", []); if (!(number >= 1 && number <= t.length)) return `There is no task #${number}.`; t[number - 1].done = true; store.set("todos", t); return `Marked done: ${t[number - 1].task}`; } },
+  clear_completed_todos: { description: "Remove completed items from the to-do list.", params: {},
+    fn: () => { const t = store.get("todos", []), k = t.filter((x) => !x.done); store.set("todos", k); return `Cleared ${t.length - k.length} completed task(s).`; } },
+
+  remember_fact: { description: "Permanently remember a fact about the user (preferences, birthdays, names, etc).",
+    params: { fact: [S, "A full sentence, e.g. \"The user's favorite color is blue.\""] },
+    fn: ({ fact }) => { const f = store.get("memory", []); if (!f.includes(fact)) f.push(fact); store.set("memory", f); return `I'll remember that: ${fact}`; } },
+  recall_facts: { description: "List everything remembered about the user.", params: {},
+    fn: () => { const f = store.get("memory", []); return f.length ? "Here's what I remember:\n- " + f.join("\n- ") : "I haven't memorised anything yet."; } },
+  forget_fact: { description: "Forget remembered facts containing a keyword.", params: { keyword: [S, "Facts containing this are forgotten."] },
+    fn: ({ keyword }) => { const f = store.get("memory", []), k = f.filter((x) => !x.toLowerCase().includes(String(keyword).toLowerCase())); store.set("memory", k); return `Forgotten ${f.length - k.length} fact(s).`; } },
+
+  set_reminder: { description: "Set a reminder or timer that alerts the user later. Give minutes OR at_time.",
+    params: { message: [S, "What to remind about (use 'Timer finished' for plain timers)."], minutes: [N, "Minutes from now."],
+      at_time: [S, "Clock time in US Eastern, 24h HH:MM, e.g. '17:30'."] }, optional: ["minutes", "at_time"],
+    fn: ({ message, minutes = 0, at_time = "" }) => {
+      let when;
+      if (at_time) {
+        const m = String(at_time).trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return "Please give the time as HH:MM.";
+        const p = tzParts();
+        when = easternToEpoch(p.y, p.mo, p.d, +m[1], +m[2]);
+        if (when <= Date.now()) { const tmr = tzParts(when + 86400000); when = easternToEpoch(tmr.y, tmr.mo, tmr.d, +m[1], +m[2]); }
+      } else if (+minutes > 0) when = Date.now() + minutes * 60000;
+      else return "When should I remind you? Give minutes from now or a time like 17:30.";
+      const r = store.get("reminders", []); r.push({ message, at: when }); store.set("reminders", r);
+      return `Reminder set for ${timeStr(when)}: ${message}`;
+    } },
+  list_reminders: { description: "List pending reminders and timers.", params: {},
+    fn: () => { const r = store.get("reminders", []).sort((a, b) => a.at - b.at); return r.length ? "Pending reminders:\n" + r.map((x, i) => `${i + 1}. ${fmt(x.at, { weekday: "short" })} ${timeStr(x.at)} - ${x.message}`).join("\n") : "No reminders pending."; } },
+  cancel_reminders: { description: "Cancel all pending reminders and timers.", params: {},
+    fn: () => { const n = store.get("reminders", []).length; store.set("reminders", []); return `Cancelled ${n} reminder(s).`; } },
+
+  open_website: { description: "Open a website in a new tab by name (e.g. 'youtube', 'gmail') or URL.", params: { site: [S, "A site name or URL."] },
+    fn: ({ site }) => {
+      const key = String(site).toLowerCase().trim().replace(/^the /, "");
+      let url = SITES[key];
+      if (!url) url = /^https?:\/\//.test(key) ? String(site).trim() : /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(key) ? "https://" + key : "https://www.google.com/search?q=" + encodeURIComponent(site);
+      return openUrl(url, `Opening ${key}`);
+    } },
+  play_youtube: { description: "Search YouTube for a video or song and open the results.", params: { query: [S, "What to look for."] },
+    fn: ({ query }) => openUrl("https://www.youtube.com/results?search_query=" + encodeURIComponent(query), `Searching YouTube for ${query}`) },
+  google_search_in_browser: { description: "Open a Google search in a new tab.", params: { query: [S, "What to search for."] },
+    fn: ({ query }) => openUrl("https://www.google.com/search?q=" + encodeURIComponent(query), `Searching Google for ${query}`) },
+
+  system_status: { description: "Report this device's battery, CPU cores, memory, storage and connection status.", params: {},
+    fn: async () => {
+      const lines = [`Device: ${navigator.userAgentData?.platform || navigator.platform || "unknown"}`];
+      if (navigator.hardwareConcurrency) lines.push(`CPU: ${navigator.hardwareConcurrency} cores`);
+      if (navigator.deviceMemory) lines.push(`Memory: about ${navigator.deviceMemory} GB`);
+      try { const b = await navigator.getBattery(); lines.push(`Battery: ${Math.round(b.level * 100)}%${b.charging ? " (charging)" : ""}`); } catch (e) {}
+      try { const s = await navigator.storage.estimate(); lines.push(`Browser storage: ${(s.usage / 1048576).toFixed(1)} MB used of ${(s.quota / 1073741824).toFixed(1)} GB available`); } catch (e) {}
+      lines.push(`Network: ${navigator.onLine ? "online" : "offline"}${navigator.connection?.effectiveType ? " (" + navigator.connection.effectiveType + ")" : ""}`);
+      return lines.join("\n");
+    } },
+
+  tell_joke: { description: "Tell a joke.", params: {},
+    fn: async () => { try { const j = await getJSON("https://official-joke-api.appspot.com/random_joke", 4000); return `${j.setup} ... ${j.punchline}`; } catch (e) { return pick(JOKES); } } },
+  flip_coin: { description: "Flip a coin.", params: {}, fn: () => `It's ${pick(["heads", "tails"])}.` },
+  roll_dice: { description: "Roll one or more dice.", params: { sides: [I, "Sides per die (default 6)."], count: [I, "How many dice (default 1)."] }, optional: ["sides", "count"],
+    fn: ({ sides = 6, count = 1 }) => {
+      sides = Math.max(2, Math.min(+sides || 6, 1000)); count = Math.max(1, Math.min(+count || 1, 50));
+      const rolls = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
+      return `Rolled ${count}d${sides}: ${rolls.join(", ")}` + (count > 1 ? ` (total ${rolls.reduce((a, b) => a + b)})` : "");
+    } },
+  random_number: { description: "Pick a random whole number in a range.", params: { low: [I, "Smallest (default 1)."], high: [I, "Largest (default 100)."] }, optional: ["low", "high"],
+    fn: ({ low = 1, high = 100 }) => { let [a, b] = [+low, +high]; if (a > b) [a, b] = [b, a]; return `Your number is ${a + Math.floor(Math.random() * (b - a + 1))}.`; } },
+  generate_password: { description: "Generate a strong random password.", params: { length: [I, "Characters, 8 to 64 (default 16)."] }, optional: ["length"],
+    fn: ({ length = 16 }) => {
+      length = Math.max(8, Math.min(+length || 16, 64));
+      const sym = "!@#$%^&*-_=+?", all = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" + sym;
+      for (;;) {
+        const buf = crypto.getRandomValues(new Uint32Array(length));
+        const pw = Array.from(buf, (n) => all[n % all.length]).join("");
+        if (/[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw) && [...pw].some((c) => sym.includes(c))) return `Here's a strong password: ${pw}`;
+      }
+    } },
+  list_abilities: { description: "Describe everything Jarvis can do.", params: {},
+    fn: () => "Here's what I can do:\n- Conversation and questions on any topic (with a Gemini key)\n- Time, date and countdowns to any date (US Eastern time)\n" +
+      "- Calculator and unit, temperature and currency conversion\n- Weather and 3-day forecasts for any city\n" +
+      "- Web search, news, Wikipedia and dictionary definitions\n- Notes, a to-do list, reminders and timers\n" +
+      "- Long-term memory of facts about you\n- Open websites, search Google and play YouTube videos\n" +
+      "- Device status: battery, memory, storage and network\n- Jokes, fun facts, coin flips, dice, random numbers and passwords" },
+};
+
+async function runTool(name, args) {
+  const tool = TOOLS[name];
+  if (!tool) return `Unknown tool ${name}.`;
+  try { return String(await tool.fn(args || {})); } catch (e) { return `The ${name} tool failed: ${e.message}`; }
+}
+
+// ======================================================================
+// Gemini brain (REST API with function calling)
+// ======================================================================
+const API = "https://generativelanguage.googleapis.com/v1beta/models/";
+const FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+let history = [];
+
+function toolDeclarations() {
+  return Object.entries(TOOLS).map(([name, t]) => {
+    const decl = { name, description: t.description };
+    const keys = Object.keys(t.params);
+    if (keys.length) {
+      decl.parameters = { type: "OBJECT", properties: {}, required: keys.filter((k) => !(t.optional || []).includes(k)) };
+      for (const k of keys) decl.parameters.properties[k] = { type: t.params[k][0], description: t.params[k][1] };
+    }
+    return decl;
+  });
+}
+
+function systemPrompt() {
+  const who = settings.user_name || "the user";
+  const memory = store.get("memory", []).map((f) => "- " + f).join("\n") || "- (nothing yet)";
+  const t = Date.now();
+  return `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), the AI butler from Iron Man.
+You serve ${who}, whom you address as "${title()}".
+
+Personality: impeccably polite, calm, quietly witty with dry British humour, loyal and efficient.
+Keep replies short and natural because they are often spoken aloud: usually 1-3 sentences.
+Use no markdown, asterisks, emoji or bullet symbols unless listing several items.
+Use your tools whenever they help: for the time, maths, weather, news, notes, reminders, opening sites
+and so on, always call the tool rather than guessing. For current events or anything recent, use web_search.
+When the user shares a lasting personal detail (birthday, favourite things, names of friends and family),
+save it with remember_fact. Summarise tool results in your own words, except lists such as notes or
+to-dos, which you should show in full. When a tool result contains a link, include the link.
+
+Current time: ${fmt(t, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}, ${timeStr(t)} (US Eastern).
+Always give times in US Eastern time; when the user mentions a time, assume Eastern time.
+Home city: ${settings.city || "unknown"}.
+What you remember about ${who}:
+${memory}`;
+}
+
+async function geminiCall(body) {
+  const models = [...new Set([settings.model || FALLBACK_MODELS[0], ...FALLBACK_MODELS])];
+  let lastErr;
+  for (const model of models) {
+    const r = await fetch(API + model + ":generateContent", {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) { if (model !== settings.model) { settings.model = model; store.set("settings", settings); } return data; }
+    lastErr = Object.assign(Error(data.error?.message || "HTTP " + r.status), { status: r.status });
+    if (r.status !== 404) break; // only try another model if this one doesn't exist
+  }
+  throw lastErr;
+}
+
+async function geminiSearch(prompt) {
+  const data = await geminiCall({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }] });
+  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+  if (!text) throw Error("empty search result");
+  return text;
+}
+
+async function askGemini(text) {
+  const contents = [...history, { role: "user", parts: [{ text }] }];
+  for (let round = 0; round < 8; round++) {
+    const data = await geminiCall({
+      systemInstruction: { parts: [{ text: systemPrompt() }] },
+      contents, tools: [{ functionDeclarations: toolDeclarations() }], generationConfig: { temperature: 0.7 },
+    });
+    const content = data.candidates?.[0]?.content;
+    if (!content || !content.parts) {
+      const why = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason || "no answer";
+      return `I'm afraid I can't respond to that (${why}).`;
+    }
+    contents.push({ role: "model", parts: content.parts });
+    const calls = content.parts.filter((p) => p.functionCall);
+    if (!calls.length) {
+      history = contents;
+      // Keep the conversation bounded, cutting only at a plain user message.
+      while (history.length > 40) {
+        const idx = history.findIndex((c, i) => i > 0 && c.role === "user" && c.parts.some((p) => p.text));
+        if (idx <= 0) break;
+        history = history.slice(idx);
+      }
+      return content.parts.map((p) => p.text || "").join("").trim() || "Done.";
+    }
+    const responses = [];
+    for (const p of calls) {
+      setState("thinking", "RUNNING " + p.functionCall.name.replace(/_/g, " ").toUpperCase());
+      const result = await runTool(p.functionCall.name, p.functionCall.args);
+      responses.push({ functionResponse: { name: p.functionCall.name, response: { result } } });
+    }
+    contents.push({ role: "user", parts: responses });
+  }
+  return "That took more steps than I'd like. Could you rephrase?";
+}
+
+// ======================================================================
+// Offline brain (pattern matching) for when there's no key or no internet
+// ======================================================================
+const mult = (unit) => ({ hour: 60, second: 1 / 60 })[unit.toLowerCase()] || 1;
+const RULES = [
+  [/^(hi|hello|hey|good (morning|afternoon|evening))\b/, () => pick([`Hello, ${title()}. How may I assist?`, `At your service, ${title()}.`, `Good to see you, ${title()}.`])],
+  [/how are you/, () => `All systems operational, ${title()}. Thank you for asking.`],
+  [/(who|what) are you|your name/, () => "I am J.A.R.V.I.S., your personal assistant."],
+  [/thank/, () => `Always a pleasure, ${title()}.`],
+  [/(what can you do|help|abilities|commands)/, () => TOOLS.list_abilities.fn()],
+  [/(what time|the time|what day|date today|today's date|what's the date)/, () => TOOLS.get_current_time.fn()],
+  [/days (until|till|to) (\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2})/, (m) => TOOLS.days_until.fn({ date: m[2] })],
+  [/weather(?: (?:in|for|at) (.+))?/, (m) => TOOLS.get_weather.fn({ city: m[1] || "" })],
+  [/convert ([\d.]+) ?([a-z/]+) (?:to|in|into) ([a-z/]+)/, (m) =>
+    m[2].length === 3 && m[3].length === 3 && !["CUP", "GAL", "MPH", "KPH", "LBS"].includes(m[2].toUpperCase())
+      ? TOOLS.convert_currency.fn({ amount: +m[1], from_currency: m[2], to_currency: m[3] })
+      : TOOLS.convert_units.fn({ value: +m[1], from_unit: m[2], to_unit: m[3] })],
+  [/(?:calculate|compute|what is|what's) ([\d(].*)/, (m) => TOOLS.calculate.fn({ expression: m[1] })],
+  [/^([\d.(][\d\s.+\-*/^%()x×÷!]*)$/, (m) => TOOLS.calculate.fn({ expression: m[1] })],
+  [/^([\d.]+\s*%\s*of\s*[\d.]+)$/, (m) => TOOLS.calculate.fn({ expression: m[1] })],
+  [/^((?:sqrt|sin|cos|tan|log|ln|abs|factorial|round)\s*\(.*)$/, (m) => TOOLS.calculate.fn({ expression: m[1] })],
+  [/(show|list|read|my) notes/, () => TOOLS.list_notes.fn()],
+  [/delete note (\d+)/, (m) => TOOLS.delete_note.fn({ number: +m[1] })],
+  [/(?:take a |make a |add a |save a )?note[: ]+(?:that )?(.+)/, (m) => TOOLS.add_note.fn({ text: m[1] })],
+  [/add (.+?) to (?:my )?(?:to-?do|task)(?: list)?/, (m) => TOOLS.add_todo.fn({ task: m[1] })],
+  [/(show|list|my|read).*(to-?dos?|tasks|to do list)/, () => TOOLS.list_todos.fn()],
+  [/(?:to-?do|task)[: ]+(.+)/, (m) => TOOLS.add_todo.fn({ task: m[1] })],
+  [/(?:complete|finish|done with|check off) (?:task |to-?do )?(\d+)/, (m) => TOOLS.complete_todo.fn({ number: +m[1] })],
+  [/remind me (?:to |about )?(.+?) in (\d+) ?(minute|min|hour|second)s?/, (m) => TOOLS.set_reminder.fn({ message: m[1], minutes: +m[2] * mult(m[3]) })],
+  [/remind me (?:to |about )?(.+?) at (\d{1,2}:\d{2})/, (m) => TOOLS.set_reminder.fn({ message: m[1], at_time: m[2] })],
+  [/(?:set a )?timer (?:for )?(\d+) ?(minute|min|hour|second)s?/, (m) => TOOLS.set_reminder.fn({ message: "Timer finished", minutes: +m[1] * mult(m[2]) })],
+  [/(list|show|my) reminders/, () => TOOLS.list_reminders.fn()],
+  [/cancel (all )?(reminders|timers)/, () => TOOLS.cancel_reminders.fn()],
+  [/what do you (remember|know about me)/, () => TOOLS.recall_facts.fn()],
+  [/remember (?:that )?(.+)/, (m) => TOOLS.remember_fact.fn({ fact: m[1] })],
+  [/forget (?:about )?(.+)/, (m) => TOOLS.forget_fact.fn({ keyword: m[1] })],
+  [/(?:play|youtube) (.+?)(?: on youtube)?$/, (m) => TOOLS.play_youtube.fn({ query: m[1] })],
+  [/open (.+)/, (m) => TOOLS.open_website.fn({ site: m[1] })],
+  [/(?:google|search google for) (.+)/, (m) => TOOLS.google_search_in_browser.fn({ query: m[1] })],
+  [/(?:search|look up|search for|search the web for) (.+)/, (m) => TOOLS.web_search.fn({ query: m[1] })],
+  [/(?:define|definition of|what does) (\w+)(?: mean)?/, (m) => TOOLS.define_word.fn({ word: m[1] })],
+  [/news(?: about| on)? ?(.*)/, (m) => TOOLS.get_news.fn({ topic: m[1] })],
+  [/(?:who|what) (?:is|was|are|were) (.+)/, (m) => TOOLS.wikipedia_summary.fn({ topic: m[1] })],
+  [/(?:tell me about|wikipedia) (.+)/, (m) => TOOLS.wikipedia_summary.fn({ topic: m[1] })],
+  [/(system|battery|cpu|memory) (status|usage|level)|status report|diagnostics/, () => TOOLS.system_status.fn()],
+  [/joke/, () => TOOLS.tell_joke.fn()],
+  [/fact/, () => TOOLS.get_random_fact.fn()],
+  [/flip a coin|coin flip|heads or tails/, () => TOOLS.flip_coin.fn()],
+  [/roll (?:a |(\d+) )?d(?:ie|ice)(?: with (\d+) sides)?/, (m) => TOOLS.roll_dice.fn({ sides: +(m[2] || 6), count: +(m[1] || 1) })],
+  [/random number(?: between (\d+) and (\d+))?/, (m) => TOOLS.random_number.fn({ low: +(m[1] || 1), high: +(m[2] || 100) })],
+  [/password(?: (\d+))?/, (m) => TOOLS.generate_password.fn({ length: +(m[1] || 16) })],
+];
+
+async function askOffline(text) {
+  const t = text.trim().replace(/[?.]+$/, "").replace(/(?<!\d)!+$/, "");
+  for (const [re, action] of RULES) {
+    const m = t.match(new RegExp(re.source, "i"));
+    if (m) return String(await action(m));
+  }
+  return `I'm afraid that's beyond my offline protocols, ${title()}. Add a Gemini API key in Setup and I can handle any question. Say 'help' for what I can do now.`;
+}
+
+async function ask(text) {
+  if (!settings.gemini_api_key) return askOffline(text);
+  try { return await askGemini(text); } catch (e) {
+    const msg = String(e.message).toLowerCase();
+    let note = "my uplink to Gemini failed";
+    if (msg.includes("api key") || msg.includes("api_key") || e.status === 401 || e.status === 403) note = "Gemini rejected the API key (check it in Setup)";
+    else if (e.status === 429 || msg.includes("quota") || msg.includes("exhausted")) note = "we've hit Gemini's rate limit";
+    return `(${note}, so I'm using offline mode) ` + await askOffline(text);
+  }
+}
+
+// ======================================================================
+// UI
+// ======================================================================
+function setState(cls, label) { reactor.className = cls || ""; stateEl.textContent = label || "STANDING BY"; }
+
+function addMsg(kind, text) {
+  const row = document.createElement("div");
+  row.className = "msg " + kind;
+  const who = document.createElement("div");
+  who.className = "who";
+  who.textContent = kind === "user" ? "YOU" : kind === "alert" ? "ALERT" : "JARVIS";
+  const body = document.createElement("div");
+  body.className = "body";
+  String(text).split(/(https?:\/\/[^\s)]+)/g).forEach((part, i) => {
+    if (i % 2) { const a = document.createElement("a"); a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener"; body.appendChild(a); }
+    else body.appendChild(document.createTextNode(part));
+  });
+  row.append(who, body);
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ---------- speech output ----------
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find((v) => /en-GB/i.test(v.lang) && /male|daniel|arthur|george|google uk english male/i.test(v.name))
+    || vs.find((v) => /en-GB/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function speak(text) {
+  return new Promise((resolve) => {
+    if (!$("speakToggle").checked || !("speechSynthesis" in window)) return resolve();
+    const clean = String(text).replace(/https?:\/\/\S+/g, "link").replace(/[*_`#]/g, "");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    if (voice) u.voice = voice;
+    u.rate = 1.02; u.pitch = 0.9;
+    speaking = true;
+    stopRecognition();
+    setState("speaking", "SPEAKING");
+    const done = () => { speaking = false; setState(); resolve(); resumeWake(); };
+    u.onend = done; u.onerror = done;
+    speechSynthesis.speak(u);
+  });
+}
+
+async function send(text) {
+  text = String(text).trim();
+  if (!text || busy) return;
+  busy = true;
+  addMsg("user", text);
+  setState("thinking", "PROCESSING");
+  let reply;
+  try { reply = await ask(text); } catch (e) { reply = "Something went wrong: " + e.message; }
+  addMsg("jarvis", reply);
+  refreshLists();
+  busy = false;
+  setState();
+  await speak(reply);
+}
+
+$("input").addEventListener("submit", (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; send(t); });
+
+// ---------- speech input (Chrome Web Speech API) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, mode = null;
+
+function stopRecognition() { if (rec) { try { rec.abort(); } catch (e) {} } rec = null; $("mic").classList.remove("on"); }
+
+function listen(kind) {
+  if (!SR) { addMsg("alert", "Voice input needs Google Chrome. You can still type."); return; }
+  stopRecognition();
+  mode = kind;
+  const me = rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.continuous = kind === "wake";
+  let finalText = "";
+  rec.onresult = (ev) => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) finalText += t; else interim += t;
+    }
+    if (kind === "command") $("text").value = finalText + interim;
+    else if (finalText) {
+      const m = finalText.toLowerCase().match(/\b(?:hey |ok |okay )?jarvis\b[,.!]?\s*(.*)/);
+      finalText = "";
+      if (m) {
+        const cmd = m[1].trim();
+        if (cmd) { stopRecognition(); send(cmd); }
+        else speak("Yes, " + title() + "?").then(() => listen("command"));
+      }
+    }
+  };
+  rec.onerror = (ev) => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      addMsg("alert", "Chrome blocked the microphone. Click the icon at the right of the address bar to allow it, or type instead.");
+      $("wakeToggle").checked = false;
+    } else if (ev.error === "network") addMsg("alert", "Voice recognition needs an internet connection.");
+  };
+  rec.onend = () => {
+    $("mic").classList.remove("on");
+    if (kind === "command") {
+      if (rec === me) rec = null;
+      setState();
+      const t = $("text").value; $("text").value = "";
+      if (t.trim()) send(t); else resumeWake();
+    } else if (rec === me && $("wakeToggle").checked && !speaking && !busy) {
+      try { me.start(); } catch (e) {}
+    }
+  };
+  rec.start();
+  if (kind === "command") { $("mic").classList.add("on"); setState("listening", "LISTENING"); }
+  else stateEl.textContent = 'SAY "JARVIS…"';
+}
+
+function resumeWake() { if ($("wakeToggle").checked && !speaking && !busy && !rec) listen("wake"); }
+
+$("mic").onclick = () => (rec && mode === "command") ? stopRecognition() : listen("command");
+reactor.onclick = () => listen("command");
+reactor.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen("command"); } };
+$("wakeToggle").onchange = (e) => { if (e.target.checked) listen("wake"); else { stopRecognition(); setState(); } };
+document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.code === "Space") { e.preventDefault(); listen("command"); } });
+
+// ---------- side panel ----------
+const CHIPS = ["What's the weather?", "Today's news", "What's on my to-do list?", "Tell me a joke",
+  "Set a timer for 5 minutes", "System status", "Open YouTube", "What can you do?"];
+CHIPS.forEach((c) => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); $("chips").appendChild(b); });
+
+function refreshLists() {
+  $("todos").textContent = TOOLS.list_todos.fn();
+  $("notes").textContent = TOOLS.list_notes.fn();
+  $("reminders").textContent = TOOLS.list_reminders.fn();
+}
+
+function tick() {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: TZ, timeZoneName: "short" });
+  $("dateline").textContent = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZ }).toUpperCase();
+}
+setInterval(tick, 1000); tick();
+
+// ---------- reminders fire while this page is open ----------
+let alertQueue = Promise.resolve();
+function checkReminders() {
+  const now = Date.now(), items = store.get("reminders", []);
+  const due = items.filter((r) => r.at <= now);
+  if (!due.length) return;
+  store.set("reminders", items.filter((r) => r.at > now));
+  refreshLists();
+  for (const r of due) {
+    const msg = `Reminder: ${r.message}` + (now - r.at > 60000 ? " (this was due while Jarvis was closed)" : "");
+    addMsg("alert", msg);
+    if ("Notification" in window && Notification.permission === "granted") new Notification("J.A.R.V.I.S.", { body: msg });
+    alertQueue = alertQueue.then(() => speak(`Pardon the interruption, ${title()}. ${msg}`));
+  }
+}
+setInterval(checkReminders, 1000);
+
+// ---------- settings ----------
+function showStatus() {
+  const online = !!settings.gemini_api_key;
+  $("mode").textContent = online ? "GEMINI AI" : "OFFLINE";
+  $("modeDot").classList.toggle("off", !online);
+}
+function openSettings() {
+  const f = $("settingsForm");
+  f.user_name.value = settings.user_name; f.honorific.value = settings.honorific; f.city.value = settings.city;
+  f.gemini_api_key.value = "";
+  f.gemini_api_key.placeholder = settings.gemini_api_key ? "saved (leave blank to keep)" : "paste your key here";
+  $("settings").showModal();
+}
+$("settingsBtn").onclick = openSettings;
+$("settings").addEventListener("close", () => {
+  if ($("settings").returnValue !== "save") return;
+  const f = $("settingsForm");
+  settings.user_name = f.user_name.value.trim();
+  settings.honorific = f.honorific.value.trim() || "sir";
+  settings.city = f.city.value.trim();
+  if (f.gemini_api_key.value.trim()) settings.gemini_api_key = f.gemini_api_key.value.trim();
+  if (f.clear_key.checked) settings.gemini_api_key = "";
+  store.set("settings", settings);
+  showStatus();
+  addMsg("jarvis", `Settings saved. Brain: ${settings.gemini_api_key ? "Gemini AI" : "offline mode"}.`);
+});
+$("resetBtn").onclick = () => { history = []; log.replaceChildren(); addMsg("jarvis", "Conversation cleared, " + title() + "."); };
+
+// ---------- start up ----------
+(function boot() {
+  showStatus();
+  refreshLists();
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  const h = tzParts().h;
+  const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  let greet = `Good ${part}, ${settings.user_name || title()}. J.A.R.V.I.S. online and at your service.`;
+  if (!settings.gemini_api_key) greet += " I'm in offline mode. Click SETUP and add a free Gemini API key to unlock my full intelligence.";
+  addMsg("jarvis", greet);
+  addMsg("jarvis", "Tip: click the reactor or press Ctrl+Space to talk, or turn on the \"Hey Jarvis\" wake word.");
+  checkReminders();
+  if (!store.get("settings", null)) openSettings(); // first run
+})();
+</script>
+</body>
+</html>

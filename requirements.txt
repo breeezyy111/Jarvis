@@ -1,0 +1,9 @@
+# Required: the Gemini AI brain
+google-genai>=1.0
+
+# Optional extras (Jarvis works without them)
+pyttsx3>=2.90          # spoken replies in terminal mode (needs: sudo apt install espeak-ng)
+SpeechRecognition>=3.10 # microphone input in terminal mode
+pyaudio>=0.2.13         # microphone access (needs: sudo apt install portaudio19-dev python3-dev)
+psutil>=5.9             # detailed CPU/memory/battery status
+tzdata                  # time zone data so Jarvis can always use US Eastern time
