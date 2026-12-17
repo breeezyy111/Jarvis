@@ -22,7 +22,20 @@
 
 Weather, news, search and other information use free services that need no extra accounts. Gemini is the only key you need.
 
-## Setup on a Chromebook
+## Quick start: no install, no Linux, no terminal
+
+All of Jarvis also comes as **one file, [`Jarvis.html`](Jarvis.html)**, that runs entirely inside Chrome. Use it if Linux is blocked on your Chromebook (common on school Chromebooks).
+
+1. Get the file onto the Chromebook, either way:
+   - **Download:** open [`Jarvis.html` on GitHub](Jarvis.html), click the **Download raw file** button (⤓), or
+   - **Flash drive:** copy `Jarvis.html` onto the drive, plug it in, and drag it into *My files → Downloads*.
+2. Open the **Files** app and double-click `Jarvis.html`. It opens in Chrome.
+3. Jarvis asks your name, city and **Gemini API key** (free from <https://aistudio.google.com/apikey>). Click **Save**.
+4. Click the glowing reactor and talk. Allow the microphone when Chrome asks.
+
+It has the same look, voice, Gemini brain, wake word and features as the Python version. Notes, to-dos, reminders, memories and your key are saved in that Chrome browser only. Keep Jarvis open in a tab for reminders to go off. News and web search use Gemini's Google Search, so they need the API key.
+
+## Setup on a Chromebook (Python version, needs Linux)
 
 1. **Turn on Linux:** Settings → Advanced → Developers → *Linux development environment* → Turn on.
 2. Open the **Terminal** app and download Jarvis:
