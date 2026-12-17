@@ -67,6 +67,23 @@ class SkillTests(unittest.TestCase):
         self.assertIn("days", skills.days_until("2999-01-01"))
         self.assertGreaterEqual(len(skills.generate_password(20).split(": ")[1]), 20)
 
+    def test_time_is_always_eastern(self):
+        # Even if the computer's clock is set to another zone, Jarvis uses US Eastern time.
+        os.environ["TZ"] = "Asia/Tokyo"
+        time.tzset()
+        try:
+            self.assertIn(config.now().tzname(), ("EST", "EDT"))
+            reply = skills.get_current_time()
+            self.assertRegex(reply, r" E[SD]T ")
+            self.assertIn(config.now().strftime("%A"), reply)
+            out = skills.set_reminder("test", at_time="09:30")
+            self.assertRegex(out, r"9:30 AM E[SD]T")
+            when = config.from_timestamp(config.load_json("reminders.json", [])[0]["at"])
+            self.assertEqual((when.hour, when.minute), (9, 30))
+        finally:
+            os.environ.pop("TZ", None)
+            time.tzset()
+
     def test_tools_have_docstrings(self):
         for tool in skills.TOOLS:
             self.assertTrue(tool.__doc__, tool.__name__)

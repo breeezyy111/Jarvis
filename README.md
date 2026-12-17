@@ -15,6 +15,7 @@
 | **Memory** | Remembers facts about you permanently ("remember my sister is Emma") and uses them in later conversations. |
 | **Productivity** | Notes, a to-do list, reminders and timers. Reminders fire in the background, with voice alerts and desktop notifications. |
 | **Information** | Live weather and 3-day forecasts, web search, Wikipedia, dictionary, news headlines, random facts. |
+| **Eastern time** | Every time Jarvis gives or understands (the clock, reminders, "remind me at 5:30") is US Eastern (EST/EDT), whatever time zone the computer is set to. |
 | **Math & conversions** | A safe calculator (sqrt, trig, percentages, "6 times 7"), unit and temperature conversion, live currency rates, countdowns to any date. |
 | **Computer control** | Opens websites ("open Gmail"), plays YouTube videos, runs Google searches, reports CPU, memory, disk and battery status. |
 | **Fun** | Jokes, coin flips, dice, random numbers, strong password generator. |

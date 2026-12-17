@@ -161,6 +161,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+const TZ = "America/New_York"; // Jarvis always shows US Eastern time
 const log = $("log"), reactor = $("reactor"), stateEl = $("state");
 let status = { honorific: "sir" };
 let busy = false, speaking = false;
@@ -321,8 +322,8 @@ async function refreshLists() {
 
 function tick() {
   const d = new Date();
-  $("clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  $("dateline").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
+  $("clock").textContent = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: TZ, timeZoneName: "short" });
+  $("dateline").textContent = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZ }).toUpperCase();
 }
 setInterval(tick, 1000); tick();
 
@@ -366,7 +367,7 @@ function showStatus() {
   showStatus();
   refreshLists();
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-  const h = new Date().getHours();
+  const h = Number(new Date().toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: TZ }));
   const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
   let greet = `Good ${part}, ${status.user_name || status.honorific}. J.A.R.V.I.S. online and at your service.`;
   if (!status.has_key) greet += " I'm running in offline mode. Add a Gemini API key in Setup to unlock my full intelligence.";

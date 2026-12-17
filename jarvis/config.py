@@ -5,6 +5,7 @@ Everything Jarvis remembers lives in ~/.jarvis (override with JARVIS_HOME).
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import threading
@@ -24,6 +25,27 @@ DEFAULTS = {
 }
 
 _lock = threading.Lock()
+
+# Jarvis always works in US Eastern time (EST in winter, EDT in summer).
+TIMEZONE_NAME = "America/New_York"
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo(TIMEZONE_NAME)
+except Exception:  # no time zone database installed: fall back to fixed EST
+    TZ = dt.timezone(dt.timedelta(hours=-5), "EST")
+
+
+def now() -> dt.datetime:
+    """Current time in Eastern time."""
+    return dt.datetime.now(TZ)
+
+
+def today() -> dt.date:
+    return now().date()
+
+
+def from_timestamp(ts: float) -> dt.datetime:
+    return dt.datetime.fromtimestamp(ts, TZ)
 
 
 def _load_dotenv() -> None:

@@ -28,7 +28,8 @@ When the user shares a lasting personal detail (birthday, favourite things, name
 save it with remember_fact. Summarise tool results in your own words rather than pasting them, except
 lists such as notes or to-dos, which you should show in full.
 
-Current local time: {dt.datetime.now():%A %B %d %Y, %I:%M %p}.
+Current time: {config.now():%A %B %d %Y, %I:%M %p %Z} (US Eastern).
+Always give times in US Eastern time; when the user mentions a time, assume Eastern time.
 Home city: {cfg.get('city') or 'unknown'}.
 What you remember about {who}:
 {memory}"""

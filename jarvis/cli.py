@@ -91,7 +91,7 @@ def main(voice: bool = True, setup: bool = False) -> None:
 
     title = cfg.get("honorific") or "sir"
     name = cfg.get("user_name")
-    hour = dt.datetime.now().hour
+    hour = config.now().hour
     part = "morning" if hour < 12 else "afternoon" if hour < 18 else "evening"
     say(speaker, f"Good {part}, {name or title}. J.A.R.V.I.S. online and at your service.")
 

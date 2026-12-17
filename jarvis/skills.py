@@ -57,8 +57,8 @@ def _offline_msg(what: str, err: Exception) -> str:
 
 def get_current_time() -> str:
     """Get the current local date and time."""
-    now = dt.datetime.now()
-    return now.strftime("It is %I:%M %p on %A, %B %d, %Y.").replace(" 0", " ")
+    now = config.now()
+    return now.strftime("It is %I:%M %p %Z on %A, %B %d, %Y.").replace(" 0", " ")
 
 
 def days_until(date: str) -> str:
@@ -67,7 +67,7 @@ def days_until(date: str) -> str:
     Args:
         date: Target date in YYYY-MM-DD format, or "MM-DD" for the next occurrence (e.g. a birthday).
     """
-    today = dt.date.today()
+    today = config.today()
     try:
         if re.fullmatch(r"\d{1,2}-\d{1,2}", date.strip()):
             m, d = map(int, date.split("-"))
@@ -208,7 +208,7 @@ def add_note(text: str) -> str:
         text: The note's content.
     """
     notes = config.load_json("notes.json", [])
-    notes.append({"text": text, "created": dt.datetime.now().isoformat(timespec="minutes")})
+    notes.append({"text": text, "created": config.now().strftime("%Y-%m-%d %I:%M %p %Z")})
     config.save_json("notes.json", notes)
     return f"Note #{len(notes)} saved: {text}"
 
@@ -356,9 +356,9 @@ def set_reminder(message: str, minutes: float = 0, at_time: str = "") -> str:
     Args:
         message: What to remind the user about (use "Timer finished" for plain timers).
         minutes: Minutes from now. Use this OR at_time.
-        at_time: A clock time today/tomorrow in 24h "HH:MM" format, e.g. "17:30".
+        at_time: A clock time today/tomorrow in Eastern time, 24h "HH:MM" format, e.g. "17:30".
     """
-    now = dt.datetime.now()
+    now = config.now()
     if at_time:
         try:
             h, m = map(int, at_time.strip().split(":"))
@@ -374,7 +374,7 @@ def set_reminder(message: str, minutes: float = 0, at_time: str = "") -> str:
     items = config.load_json("reminders.json", [])
     items.append({"message": message, "at": when.timestamp()})
     config.save_json("reminders.json", items)
-    return f"Reminder set for {when:%I:%M %p}".replace(" 0", " ") + f": {message}"
+    return f"Reminder set for {when:%I:%M %p %Z}".replace(" 0", " ") + f": {message}"
 
 
 def list_reminders() -> str:
@@ -383,7 +383,7 @@ def list_reminders() -> str:
     if not items:
         return "No reminders pending."
     return "Pending reminders:\n" + "\n".join(
-        f"{i}. {dt.datetime.fromtimestamp(r['at']):%a %I:%M %p} - {r['message']}"
+        f"{i}. {config.from_timestamp(r['at']):%a %I:%M %p %Z} - {r['message']}"
         for i, r in enumerate(items, 1))
 
 

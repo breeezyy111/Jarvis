@@ -13,7 +13,7 @@ python3 -m venv .venv
 pip install --upgrade pip
 
 echo "==> Installing Python packages..."
-pip install google-genai pyttsx3 psutil
+pip install google-genai pyttsx3 psutil tzdata
 # Microphone support is optional; don't fail the whole setup if it can't build.
 pip install SpeechRecognition pyaudio || echo "   (Microphone packages skipped. Use web mode for voice.)"
 
