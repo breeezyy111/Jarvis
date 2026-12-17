@@ -4,6 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#03080f">
 <title>J.A.R.V.I.S.</title>
 <style>
   :root {
@@ -87,6 +88,44 @@
   dialog input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); font: inherit; margin-top: 4px; }
   dialog a { color: var(--cyan); }
 
+  /* ----- suit themes ----- */
+  body[data-theme="mark"] { --cyan: #ff4d5e; --cyan-soft: #ffd27a; --line: rgba(255, 90, 90, .25); --text: #ffeeda; --dim: #a8837a; background: radial-gradient(ellipse at 50% 30%, #3a0a10 0%, #0d0305 60%); }
+  body[data-theme="stealth"] { --cyan: #e6edf3; --cyan-soft: #ffffff; --line: rgba(255, 255, 255, .16); --text: #e6edf3; --dim: #7d8590; background: radial-gradient(ellipse at 50% 30%, #1b1f24 0%, #050607 60%); }
+  body[data-theme="vibranium"] { --cyan: #b48cff; --cyan-soft: #e2d4ff; --line: rgba(170, 120, 255, .25); --text: #efe8ff; --dim: #8a7aa8; background: radial-gradient(ellipse at 50% 30%, #1e0f3a 0%, #07040f 60%); }
+  body[data-theme="hulkbuster"] { --cyan: #ff9f1c; --cyan-soft: #ffd59a; --line: rgba(255, 160, 40, .25); --text: #fff1de; --dim: #a8907a; background: radial-gradient(ellipse at 50% 30%, #3a1f05 0%, #0d0702 60%); }
+  body.party #reactor svg, body.party header h1 { animation: hue 1.2s linear infinite; }
+  @keyframes hue { to { filter: hue-rotate(360deg); } }
+  body.flash::after { content: ""; position: fixed; inset: 0; background: #fff; z-index: 60; pointer-events: none; animation: flash .35s forwards; }
+  @keyframes flash { from { opacity: .7; } to { opacity: 0; } }
+  select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
+
+  /* ----- timer ring + countdown ----- */
+  .timer-ring { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 100px 100px; opacity: 0; transition: stroke-dashoffset 1s linear, opacity .4s; }
+  .timer-ring.on { opacity: .95; }
+  #countdown { text-align: center; font-size: 12px; letter-spacing: .2em; color: var(--gold); min-height: 16px; }
+
+  /* ----- messages: images and tool trace ----- */
+  .msg .body img { display: block; max-width: min(100%, 420px); border-radius: 8px; margin-top: 8px; border: 1px solid var(--line); }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tools span { font-size: 11px; letter-spacing: .06em; color: var(--dim); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
+
+  /* ----- input extras ----- */
+  .iconbtn { width: 46px; border-radius: 12px; font-size: 18px; padding: 0; }
+  #preview { display: none; position: relative; align-self: center; }
+  #preview.on { display: block; }
+  #preview img { height: 44px; border-radius: 8px; border: 1px solid var(--cyan); display: block; }
+  #preview button { position: absolute; top: -8px; right: -8px; padding: 0 6px; border-radius: 50%; background: var(--bg); font-size: 11px; line-height: 18px; }
+  body.dragging main { outline: 2px dashed var(--cyan); outline-offset: -12px; }
+
+  /* ----- boot screen ----- */
+  #boot { position: fixed; inset: 0; z-index: 50; background: radial-gradient(ellipse at center, #0a2236 0%, #03080f 65%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; cursor: pointer; }
+  #boot .big { font-size: clamp(26px, 5vw, 44px); letter-spacing: .5em; color: var(--cyan); text-shadow: 0 0 22px var(--cyan); margin-right: -.5em; }
+  #boot .sub { color: var(--dim); letter-spacing: .3em; font-size: 12px; }
+  #boot .hint { color: var(--cyan-soft); letter-spacing: .3em; font-size: 13px; animation: blink 1.4s infinite; }
+  #bootlog { min-height: 170px; width: min(560px, 90vw); font: 13px/1.7 ui-monospace, Menlo, Consolas, monospace; color: var(--cyan-soft); white-space: pre-line; }
+  #boot.done { opacity: 0; pointer-events: none; transition: opacity .6s; }
+  @keyframes blink { 50% { opacity: .3; } }
+
   @media (max-width: 860px) {
     body { grid-template-columns: 1fr; grid-template-areas: "top" "main" "input"; }
     aside { display: none; }
@@ -99,6 +138,7 @@
   <h1>J.A.R.V.I.S.</h1>
   <div class="hud">
     <span><span class="dot" id="modeDot"></span><b id="mode">CONNECTING</b></span>
+    <button id="installBtn" hidden title="Install Jarvis as an app">⤓ INSTALL APP</button>
     <button id="settingsBtn" title="Settings">⚙ SETUP</button>
   </div>
 </header>
@@ -108,23 +148,30 @@
     <div id="reactor" title="Click to talk" role="button" aria-label="Talk to Jarvis" tabindex="0">
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <defs>
-          <radialGradient id="coreGrad"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#bff3ff"/><stop offset="1" stop-color="#1aa8e0" stop-opacity=".2"/></radialGradient>
+          <radialGradient id="coreGrad"><stop offset="0" stop-color="#fff"/><stop offset=".35" style="stop-color:var(--cyan-soft)"/><stop offset="1" style="stop-color:var(--cyan)" stop-opacity=".2"/></radialGradient>
           <radialGradient id="coreGold"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe3a0"/><stop offset="1" stop-color="#e09a1a" stop-opacity=".2"/></radialGradient>
         </defs>
         <circle class="ring r3" cx="100" cy="100" r="96"/>
         <circle class="ring r1" cx="100" cy="100" r="84"/>
         <circle class="ring r2" cx="100" cy="100" r="66"/>
         <circle class="core" cx="100" cy="100" r="40"/>
+        <circle class="timer-ring" id="timerRing" cx="100" cy="100" r="96" stroke-dasharray="603.2" stroke-dashoffset="603.2"/>
       </svg>
     </div>
   </div>
   <div id="state">STANDING BY</div>
+  <div id="countdown"></div>
   <div id="log" aria-live="polite"></div>
 </main>
 
 <form id="input" autocomplete="off">
+  <div id="preview"><img id="previewImg" alt="Attached image"><button type="button" id="previewClear" title="Remove image">✕</button></div>
   <input id="text" placeholder="Speak or type a command… (try: what's the weather?)" aria-label="Message">
-  <button type="button" id="mic" title="Hold a conversation by voice">🎙</button>
+  <button type="button" id="camBtn" class="iconbtn" title="Show Jarvis what your camera sees">📷</button>
+  <button type="button" id="screenBtn" class="iconbtn" title="Show Jarvis your screen">🖥</button>
+  <button type="button" id="attachBtn" class="iconbtn" title="Attach a photo (or paste / drop one)">📎</button>
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <button type="button" id="mic" class="iconbtn" title="Talk to Jarvis (Ctrl+Space)">🎙</button>
   <button type="submit">SEND</button>
 </form>
 
@@ -135,15 +182,27 @@
   <h2>CONTROLS</h2>
   <label class="toggle">Speak replies <input type="checkbox" id="speakToggle" checked></label>
   <label class="toggle">"Hey Jarvis" wake word <input type="checkbox" id="wakeToggle"></label>
+  <label class="toggle">Sound effects <input type="checkbox" id="sfxToggle" checked></label>
+  <label class="toggle">Suit theme <select id="themeSel"></select></label>
   <button id="resetBtn" style="width:100%;margin-top:6px">Clear conversation</button>
 
   <h2>QUICK COMMANDS</h2>
   <div class="chips" id="chips"></div>
 
+  <h2>PROTOCOLS</h2>
+  <div class="chips" id="protocols"></div>
+
   <h2>TO-DO</h2><div class="card" id="todos">…</div>
   <h2>REMINDERS</h2><div class="card" id="reminders">…</div>
   <h2>NOTES</h2><div class="card" id="notes">…</div>
 </aside>
+
+<div id="boot" role="button" tabindex="0" aria-label="Start Jarvis">
+  <div class="big">J.A.R.V.I.S.</div>
+  <div class="sub">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+  <div id="bootlog"></div>
+  <div class="hint" id="bootHint">CLICK ANYWHERE TO INITIALIZE</div>
+</div>
 
 <dialog id="settings">
   <form method="dialog" id="settingsForm">
@@ -177,7 +236,7 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem("jarvis." + key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
   set(key, value) { localStorage.setItem("jarvis." + key, JSON.stringify(value)); },
 };
-let settings = Object.assign({ user_name: "", honorific: "sir", city: "", gemini_api_key: "", model: "gemini-flash-latest" }, store.get("settings", {}));
+let settings = Object.assign({ user_name: "", honorific: "sir", city: "", gemini_api_key: "", model: "gemini-flash-latest", theme: "arc" }, store.get("settings", {}));
 const title = () => settings.honorific || "sir";
 
 // ======================================================================
@@ -318,6 +377,131 @@ function openUrl(url, label) {
   return `${label}. Chrome blocked the new tab, so click this link: ${url}`;
 }
 
+// ---------- location ----------
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(Error("no geolocation"));
+    navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { timeout: 10000, maximumAge: 600000 });
+  });
+}
+async function reverseGeocode(lat, lon) {
+  try {
+    const d = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+    return { label: [d.city || d.locality, d.principalSubdivision, d.countryName].filter(Boolean).join(", ") || "an unknown place", countryCode: d.countryCode };
+  } catch (e) { return { label: "an unknown place (the map service didn't answer)", countryCode: "" }; }
+}
+async function weatherAt(lat, lon, where, us) {
+  const wx = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    `&temperature_unit=${us ? "fahrenheit" : "celsius"}&wind_speed_unit=${us ? "mph" : "kmh"}&timezone=auto&forecast_days=3`);
+  const deg = us ? "°F" : "°C", c = wx.current, d = wx.daily, r = Math.round;
+  const out = [`Weather in ${where}: ${WEATHER_CODES[c.weather_code] || "unknown"}, ${r(c.temperature_2m)}${deg} ` +
+    `(feels like ${r(c.apparent_temperature)}${deg}), humidity ${c.relative_humidity_2m}%, wind ${r(c.wind_speed_10m)} ${us ? "mph" : "km/h"}.`];
+  d.time.forEach((day, i) => {
+    const label = i === 0 ? "Today" : new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    out.push(`${label}: ${WEATHER_CODES[d.weather_code[i]] || "?"}, high ${r(d.temperature_2m_max[i])}${deg}, low ${r(d.temperature_2m_min[i])}${deg}, ${d.precipitation_probability_max[i] || 0}% chance of rain.`);
+  });
+  return out.join("\n");
+}
+
+// ---------- vision: camera, screen and photos ----------
+function frameToImage(src, w, h) {
+  const scale = Math.min(1, 1024 / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  const url = c.toDataURL("image/jpeg", 0.85);
+  return { mime: "image/jpeg", data: url.split(",")[1], url };
+}
+async function grabFrame(stream, settle) {
+  const v = document.createElement("video");
+  v.srcObject = stream; v.muted = true; v.playsInline = true;
+  try {
+    await v.play();
+    await new Promise((r) => setTimeout(r, settle)); // let the camera adjust its exposure
+    return frameToImage(v, v.videoWidth, v.videoHeight);
+  } finally { stream.getTracks().forEach((t) => t.stop()); }
+}
+async function captureCamera() {
+  const img = await grabFrame(await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }), 700);
+  sfx("shutter"); document.body.classList.add("flash"); setTimeout(() => document.body.classList.remove("flash"), 400);
+  return img;
+}
+async function captureScreen() { return grabFrame(await navigator.mediaDevices.getDisplayMedia({ video: true }), 300); }
+async function fileToImage(file) { const bmp = await createImageBitmap(file); return frameToImage(bmp, bmp.width, bmp.height); }
+
+// ---------- themes ----------
+const THEMES = { arc: "Arc Reactor (blue)", mark: "Mark suit (red & gold)", stealth: "Stealth (black)", vibranium: "Vibranium (purple)", hulkbuster: "Hulkbuster (orange)" };
+const THEME_ALIASES = { blue: "arc", default: "arc", red: "mark", gold: "mark", "iron man": "mark", black: "stealth", white: "stealth", dark: "stealth", purple: "vibranium", orange: "hulkbuster" };
+function applyTheme(t) {
+  if (!THEMES[t]) t = "arc";
+  document.body.dataset.theme = t;
+  settings.theme = t; store.set("settings", settings);
+  $("themeSel").value = t;
+}
+
+// ---------- protocols ----------
+const DEFAULT_PROTOCOLS = {
+  "study": ["switch to stealth theme", "open google classroom", "set a timer for 25 minutes", "play lofi hip hop on youtube"],
+  "house party": ["party mode", "switch to mark theme", "play back in black by ac/dc on youtube"],
+  "good morning": ["daily briefing"],
+  "clean slate": ["clear conversation"],
+};
+const protocolKey = (n) => String(n || "").toLowerCase().replace(/\bprotocol\b/g, "").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+function findProtocol(name) {
+  const all = store.get("protocols", {}), key = protocolKey(name);
+  if (!key) return null;
+  if (all[key]) return key;
+  return Object.keys(all).find((k) => key.includes(k) || k.includes(key)) || null;
+}
+async function runProtocol(name) {
+  const key = findProtocol(name);
+  if (!key) return `There's no protocol called "${name}". Say "list protocols" to see them.`;
+  const steps = store.get("protocols", {})[key];
+  addMsg("alert", `⚡ Initiating ${key} protocol: ${steps.length} step(s)`);
+  sfx("listen");
+  const results = [];
+  for (const cmd of steps) {
+    setState("thinking", "PROTOCOL: " + cmd.toUpperCase());
+    let out = await askOffline(cmd, true);
+    if (out === null) out = settings.gemini_api_key ? (await askGemini(cmd, [])).reply : "skipped (needs Gemini)";
+    results.push(`${cmd} → ${out.split("\n")[0]}`);
+  }
+  refreshLists();
+  return `Protocol "${key}" complete.\n` + results.join("\n");
+}
+function renderProtocols() {
+  const box = $("protocols"); box.replaceChildren();
+  for (const k of Object.keys(store.get("protocols", {}))) {
+    const b = document.createElement("button"); b.textContent = "⚡ " + k;
+    b.onclick = () => send(`Initiate ${k} protocol`); box.appendChild(b);
+  }
+}
+
+// ---------- sound effects (synthesised, no files needed) ----------
+let audioCtx = null;
+function sfx(kind) {
+  if (!$("sfxToggle").checked) return;
+  try {
+    audioCtx = audioCtx || new AudioContext();
+    const t = audioCtx.currentTime;
+    const tone = (f, start, dur, type = "sine", vol = 0.08, f2) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t + start);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + start + dur);
+      g.gain.setValueAtTime(0, t + start); g.gain.linearRampToValueAtTime(vol, t + start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
+      o.connect(g).connect(audioCtx.destination); o.start(t + start); o.stop(t + start + dur + 0.05);
+    };
+    if (kind === "boot") { tone(80, 0, 1.3, "sawtooth", 0.035, 420); tone(440, 1.0, 0.5, "sine", 0.07); tone(660, 1.15, 0.6, "sine", 0.06); tone(880, 1.3, 1.0, "sine", 0.05); }
+    else if (kind === "listen") { tone(660, 0, 0.12, "sine", 0.07); tone(990, 0.09, 0.15, "sine", 0.07); }
+    else if (kind === "reply") { tone(880, 0, 0.12, "sine", 0.04); tone(1320, 0.06, 0.12, "sine", 0.03); }
+    else if (kind === "alert") { [0, 0.25, 0.5].forEach((s) => tone(1046, s, 0.18, "square", 0.04)); }
+    else if (kind === "shutter") { tone(2400, 0, 0.05, "square", 0.05); tone(700, 0.05, 0.1, "square", 0.04); }
+  } catch (e) {}
+}
+
 // ======================================================================
 // TOOLS: each has a description and parameters (for Gemini) and a function.
 // ======================================================================
@@ -384,37 +568,35 @@ const TOOLS = {
       return `${money(+amount)} ${f} = ${money(amount * rate)} ${t} (rate ${rate.toFixed(4)})`;
     } },
 
-  get_weather: { description: "Get current weather and a 3-day forecast for a city.",
-    params: { city: [S, "City name, e.g. 'London' or 'Austin, Texas'. Empty for the user's home city."] }, optional: ["city"],
+  get_weather: { description: "Get current weather and a 3-day forecast for a city, or for the user's current location.",
+    params: { city: [S, "City name, e.g. 'London' or 'Austin, Texas'. Empty for the user's home city or current location."] }, optional: ["city"],
     fn: async ({ city = "" }) => {
       city = String(city).trim() || settings.city;
-      if (!city) return "Which city? You can set a home city in Setup.";
-      let place, wx;
+      if (!city) {
+        try {
+          const c = await getPosition(), place = await reverseGeocode(c.latitude, c.longitude);
+          return await weatherAt(c.latitude, c.longitude, place.label + " (your current location)", place.countryCode === "US");
+        } catch (e) { return "Which city? You can set a home city in Setup, or allow location access."; }
+      }
       try {
         const geo = await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=5&name=" + encodeURIComponent(city.split(",")[0].trim()));
         const results = geo.results || [];
         if (!results.length) return `I couldn't find a place called ${city}.`;
-        place = results[0];
+        let place = results[0];
         if (city.includes(",")) {
           const hint = city.split(",").slice(1).join(",").trim().toLowerCase();
           place = results.find((r) => `${r.admin1 || ""} ${r.country || ""} ${r.country_code || ""}`.toLowerCase().includes(hint)) || place;
         }
-        const us = place.country_code === "US";
-        wx = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude +
-          "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
-          "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-          `&temperature_unit=${us ? "fahrenheit" : "celsius"}&wind_speed_unit=${us ? "mph" : "kmh"}&timezone=auto&forecast_days=3`);
-        wx.us = us;
+        return await weatherAt(place.latitude, place.longitude, [place.name, place.admin1, place.country].filter(Boolean).join(", "), place.country_code === "US");
       } catch (e) { return offlineMsg("weather"); }
-      const deg = wx.us ? "°F" : "°C", c = wx.current, d = wx.daily, r = Math.round;
-      const where = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
-      const out = [`Weather in ${where}: ${WEATHER_CODES[c.weather_code] || "unknown"}, ${r(c.temperature_2m)}${deg} ` +
-        `(feels like ${r(c.apparent_temperature)}${deg}), humidity ${c.relative_humidity_2m}%, wind ${r(c.wind_speed_10m)} ${wx.us ? "mph" : "km/h"}.`];
-      d.time.forEach((day, i) => {
-        const label = i === 0 ? "Today" : new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-        out.push(`${label}: ${WEATHER_CODES[d.weather_code[i]] || "?"}, high ${r(d.temperature_2m_max[i])}${deg}, low ${r(d.temperature_2m_min[i])}${deg}, ${d.precipitation_probability_max[i] || 0}% chance of rain.`);
-      });
-      return out.join("\n");
+    } },
+
+  where_am_i: { description: "Find the user's current location (city, region, country) using the device's location.", params: {},
+    fn: async () => {
+      try {
+        const c = await getPosition(), place = await reverseGeocode(c.latitude, c.longitude);
+        return `You appear to be in ${place.label} (${c.latitude.toFixed(3)}, ${c.longitude.toFixed(3)}).`;
+      } catch (e) { return "I couldn't get your location. Chrome may need permission to share it."; }
     } },
 
   web_search: { description: "Search the web (Google) for current information, facts, sports scores, events, prices, etc.",
@@ -500,7 +682,8 @@ const TOOLS = {
         if (when <= Date.now()) { const tmr = tzParts(when + 86400000); when = easternToEpoch(tmr.y, tmr.mo, tmr.d, +m[1], +m[2]); }
       } else if (+minutes > 0) when = Date.now() + minutes * 60000;
       else return "When should I remind you? Give minutes from now or a time like 17:30.";
-      const r = store.get("reminders", []); r.push({ message, at: when }); store.set("reminders", r);
+      const r = store.get("reminders", []); r.push({ message, at: when, created: Date.now() }); store.set("reminders", r);
+      updateCountdown();
       return `Reminder set for ${timeStr(when)}: ${message}`;
     } },
   list_reminders: { description: "List pending reminders and timers.", params: {},
@@ -552,12 +735,101 @@ const TOOLS = {
         if (/[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw) && [...pw].some((c) => sym.includes(c))) return `Here's a strong password: ${pw}`;
       }
     } },
+  // ---------- vision ----------
+  look_through_camera: { description: "Take a photo with the device's camera and look at it. Use whenever the user asks what you see, what they're holding, what they look like, to read something they show you, or to 'look at this'.",
+    params: { question: [S, "What to figure out from the photo, e.g. 'What is the user holding?'"] }, optional: ["question"],
+    fn: async ({ question = "Describe what you see." }) => {
+      if (!settings.gemini_api_key) return "Vision needs a Gemini API key.";
+      let img;
+      try { img = await captureCamera(); } catch (e) { return "I couldn't access the camera. Chrome may need permission to use it."; }
+      addMsg("alert", "📷 Visual capture", { image: img.url });
+      return geminiVision(`You are looking through the user's webcam. ${question}`, img);
+    } },
+
+  generate_image: { description: "Create (draw/generate) a new picture from a description and show it on screen.",
+    params: { prompt: [S, "A detailed description of the picture to create."] },
+    fn: async ({ prompt }) => {
+      if (!settings.gemini_api_key) return "Image generation needs a Gemini API key.";
+      for (const model of IMAGE_MODELS) {
+        let r, data;
+        try {
+          r = await geminiFetch(model, { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"] } });
+          data = await r.json().catch(() => ({}));
+        } catch (e) { return offlineMsg("image"); }
+        if (r.status === 404) continue;
+        if (!r.ok) return "Image generation isn't available on this API key right now (Google may require billing for image models).";
+        const part = (data.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData);
+        if (!part) return "The image model didn't return a picture. Try a different description.";
+        addMsg("jarvis", "🎨 " + prompt, { image: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}` });
+        return "The image has been created and is now displayed on screen.";
+      }
+      return "No image model is available for this API key.";
+    } },
+
+  speak_in_language: { description: "Say a phrase out loud in another language with a native voice (for translations and pronunciation).",
+    params: { text: [S, "The phrase, already written in the target language."], language: [S, "BCP-47 language code, e.g. 'es-ES', 'fr-FR', 'ja-JP', 'de-DE'."] },
+    fn: ({ text, language }) => { foreignSpeech.push({ text, language }); return `Will speak "${text}" aloud in ${language} after your reply.`; } },
+
+  // ---------- briefing, themes and protocols ----------
+  daily_briefing: { description: "Give the user a full daily briefing: time, weather, reminders, to-dos and top news.", params: {},
+    fn: async () => {
+      const parts = [TOOLS.get_current_time.fn()];
+      try { const w = await TOOLS.get_weather.fn({ city: "" }); if (w.startsWith("Weather in")) parts.push(w.split("\n").slice(0, 2).join("\n")); } catch (e) {}
+      const soon = store.get("reminders", []).filter((r) => r.at - Date.now() < 86400000).sort((a, b) => a.at - b.at);
+      parts.push(soon.length ? "Upcoming: " + soon.map((r) => `${r.message} at ${timeStr(r.at)}`).join("; ") : "No reminders in the next 24 hours.");
+      const left = store.get("todos", []).filter((t) => !t.done);
+      parts.push(left.length ? `To-do (${left.length}): ` + left.map((t) => t.task).join("; ") : "Your to-do list is clear.");
+      if (settings.gemini_api_key) {
+        try { parts.push("Top news: " + await geminiSearch(`Give today's (${fmt(Date.now(), { month: "long", day: "numeric", year: "numeric" })}) 3 biggest news headlines as one short sentence each.`)); } catch (e) {}
+      }
+      return parts.join("\n\n");
+    } },
+
+  set_theme: { description: "Change Jarvis's suit colour theme.",
+    params: { theme: [S, "One of: arc (blue), mark (Iron Man red & gold), stealth (black/white), vibranium (purple), hulkbuster (orange)."] },
+    fn: ({ theme }) => {
+      const t = String(theme).toLowerCase();
+      const key = THEMES[t] ? t : Object.keys(THEME_ALIASES).find((k) => t.includes(k));
+      const final = THEMES[t] ? t : key ? THEME_ALIASES[key] : null;
+      if (!final) return "Available themes: " + Object.values(THEMES).join(", ") + ".";
+      applyTheme(final);
+      return `Theme switched to ${THEMES[final]}.`;
+    } },
+
+  party_mode: { description: "Turn on a flashy celebration light show for a few seconds (for parties, celebrations, 'house party protocol').",
+    params: { seconds: [I, "How long, default 12."] }, optional: ["seconds"],
+    fn: ({ seconds = 12 }) => {
+      document.body.classList.add("party"); sfx("boot");
+      setTimeout(() => document.body.classList.remove("party"), Math.min(+seconds || 12, 60) * 1000);
+      return "Party mode engaged.";
+    } },
+
+  create_protocol: { description: "Create or replace a named protocol: a list of commands Jarvis runs in order when the protocol is initiated.",
+    params: { name: [S, "Protocol name, e.g. 'study' or 'gaming'."], commands: ["ARRAY", "The commands in order, written as the user would say them, e.g. 'open google classroom', 'set a timer for 25 minutes'."] },
+    fn: ({ name, commands }) => {
+      const key = protocolKey(name), list = (commands || []).map(String).filter(Boolean);
+      if (!key || !list.length) return "A protocol needs a name and at least one command.";
+      const all = store.get("protocols", {}); all[key] = list; store.set("protocols", all); renderProtocols();
+      return `Protocol "${key}" saved with ${list.length} step(s): ${list.join("; ")}.`;
+    } },
+  run_protocol: { description: "Initiate (run) a saved protocol by name, e.g. when the user says 'initiate study protocol'.",
+    params: { name: [S, "The protocol name."] },
+    fn: ({ name }) => runProtocol(name) },
+  list_protocols: { description: "List saved protocols and their steps.", params: {},
+    fn: () => { const all = store.get("protocols", {}); const k = Object.keys(all); return k.length ? "Protocols:\n" + k.map((n) => `- ${n}: ${all[n].join("; ")}`).join("\n") : "No protocols saved."; } },
+  delete_protocol: { description: "Delete a saved protocol.", params: { name: [S, "The protocol name."] },
+    fn: ({ name }) => { const all = store.get("protocols", {}), key = findProtocol(name); if (!key) return `There's no protocol called ${name}.`; delete all[key]; store.set("protocols", all); renderProtocols(); return `Protocol "${key}" deleted.`; } },
+  clear_conversation: { description: "Clear the chat screen and start a fresh conversation ('clean slate').", params: {},
+    fn: () => { setTimeout(() => { history = []; log.replaceChildren(); }, 50); return "Clean slate."; } },
+
   list_abilities: { description: "Describe everything Jarvis can do.", params: {},
     fn: () => "Here's what I can do:\n- Conversation and questions on any topic (with a Gemini key)\n- Time, date and countdowns to any date (US Eastern time)\n" +
       "- Calculator and unit, temperature and currency conversion\n- Weather and 3-day forecasts for any city\n" +
       "- Web search, news, Wikipedia and dictionary definitions\n- Notes, a to-do list, reminders and timers\n" +
       "- Long-term memory of facts about you\n- Open websites, search Google and play YouTube videos\n" +
-      "- Device status: battery, memory, storage and network\n- Jokes, fun facts, coin flips, dice, random numbers and passwords" },
+      "- Device status: battery, memory, storage, network and your location\n- Jokes, fun facts, coin flips, dice, random numbers and passwords\n" +
+      "- Vision: look through the camera, read your screen or photos you drop in\n- Generate images and speak other languages aloud\n" +
+      "- Daily briefings, suit colour themes, party mode\n- Protocols: your own multi-step voice commands, like 'initiate study protocol'" },
 };
 
 async function runTool(name, args) {
@@ -579,7 +851,10 @@ function toolDeclarations() {
     const keys = Object.keys(t.params);
     if (keys.length) {
       decl.parameters = { type: "OBJECT", properties: {}, required: keys.filter((k) => !(t.optional || []).includes(k)) };
-      for (const k of keys) decl.parameters.properties[k] = { type: t.params[k][0], description: t.params[k][1] };
+      for (const k of keys) {
+        decl.parameters.properties[k] = { type: t.params[k][0], description: t.params[k][1] };
+        if (t.params[k][0] === "ARRAY") decl.parameters.properties[k].items = { type: "STRING" };
+      }
     }
     return decl;
   });
@@ -600,6 +875,10 @@ and so on, always call the tool rather than guessing. For current events or anyt
 When the user shares a lasting personal detail (birthday, favourite things, names of friends and family),
 save it with remember_fact. Summarise tool results in your own words, except lists such as notes or
 to-dos, which you should show in full. When a tool result contains a link, include the link.
+You can see: when the user asks what you see or to look at something, use look_through_camera. When the user
+attaches an image, describe or answer about it directly. "Initiate/run/activate X protocol" means run_protocol.
+For a "briefing" or "good morning" request, use daily_briefing. To draw or create a picture, use generate_image.
+When asked to say something in another language, reply with the translation and also call speak_in_language.
 
 Current time: ${fmt(t, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}, ${timeStr(t)} (US Eastern).
 Always give times in US Eastern time; when the user mentions a time, assume Eastern time.
@@ -608,14 +887,21 @@ What you remember about ${who}:
 ${memory}`;
 }
 
+const IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-2.5-flash-image-preview", "gemini-2.0-flash-preview-image-generation"];
+let lastTools = [], foreignSpeech = [];
+
+function geminiFetch(model, body) {
+  return fetch(API + model + ":generateContent", {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key },
+    body: JSON.stringify(body),
+  });
+}
+
 async function geminiCall(body) {
   const models = [...new Set([settings.model || FALLBACK_MODELS[0], ...FALLBACK_MODELS])];
   let lastErr;
   for (const model of models) {
-    const r = await fetch(API + model + ":generateContent", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key },
-      body: JSON.stringify(body),
-    });
+    const r = await geminiFetch(model, body);
     const data = await r.json().catch(() => ({}));
     if (r.ok) { if (model !== settings.model) { settings.model = model; store.set("settings", settings); } return data; }
     lastErr = Object.assign(Error(data.error?.message || "HTTP " + r.status), { status: r.status });
@@ -631,8 +917,15 @@ async function geminiSearch(prompt) {
   return text;
 }
 
-async function askGemini(text) {
-  const contents = [...history, { role: "user", parts: [{ text }] }];
+async function geminiVision(prompt, img) {
+  const data = await geminiCall({ contents: [{ role: "user", parts: [{ inlineData: { mimeType: img.mime, data: img.data } }, { text: prompt }] }] });
+  return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim() || "I couldn't make anything out.";
+}
+
+// One conversational turn with tools. Returns { reply, history }.
+async function askGemini(text, hist = history, img = null) {
+  const userParts = img ? [{ inlineData: { mimeType: img.mime, data: img.data } }, { text }] : [{ text }];
+  const contents = [...hist, { role: "user", parts: userParts }];
   for (let round = 0; round < 8; round++) {
     const data = await geminiCall({
       systemInstruction: { parts: [{ text: systemPrompt() }] },
@@ -641,29 +934,32 @@ async function askGemini(text) {
     const content = data.candidates?.[0]?.content;
     if (!content || !content.parts) {
       const why = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason || "no answer";
-      return `I'm afraid I can't respond to that (${why}).`;
+      return { reply: `I'm afraid I can't respond to that (${why}).`, history: hist };
     }
     contents.push({ role: "model", parts: content.parts });
     const calls = content.parts.filter((p) => p.functionCall);
     if (!calls.length) {
-      history = contents;
+      // Don't keep resending photos: swap them for a note once answered.
+      let h = contents.map((c) => c.parts.some((p) => p.inlineData)
+        ? { role: c.role, parts: c.parts.map((p) => p.inlineData ? { text: "[an image the user shared earlier]" } : p) } : c);
       // Keep the conversation bounded, cutting only at a plain user message.
-      while (history.length > 40) {
-        const idx = history.findIndex((c, i) => i > 0 && c.role === "user" && c.parts.some((p) => p.text));
+      while (h.length > 40) {
+        const idx = h.findIndex((c, i) => i > 0 && c.role === "user" && c.parts.some((p) => p.text));
         if (idx <= 0) break;
-        history = history.slice(idx);
+        h = h.slice(idx);
       }
-      return content.parts.map((p) => p.text || "").join("").trim() || "Done.";
+      return { reply: content.parts.map((p) => p.text || "").join("").trim() || "Done.", history: h };
     }
     const responses = [];
     for (const p of calls) {
       setState("thinking", "RUNNING " + p.functionCall.name.replace(/_/g, " ").toUpperCase());
+      lastTools.push(p.functionCall.name);
       const result = await runTool(p.functionCall.name, p.functionCall.args);
       responses.push({ functionResponse: { name: p.functionCall.name, response: { result } } });
     }
     contents.push({ role: "user", parts: responses });
   }
-  return "That took more steps than I'd like. Could you rephrase?";
+  return { reply: "That took more steps than I'd like. Could you rephrase?", history: hist };
 }
 
 // ======================================================================
@@ -671,6 +967,15 @@ async function askGemini(text) {
 // ======================================================================
 const mult = (unit) => ({ hour: 60, second: 1 / 60 })[unit.toLowerCase()] || 1;
 const RULES = [
+  [/^(?:run|initiate|activate|engage|execute|start|begin) (?:the )?(.+?)(?: protocol)?$/, (m) => findProtocol(m[1]) ? runProtocol(m[1]) : null],
+  [/^(.+?) protocol$/, (m) => findProtocol(m[1]) ? runProtocol(m[1]) : null],
+  [/(?:create|make|add|new) (?:a )?protocol (?:called |named )?(.+?)\s*[:\-]\s*(.+)/, (m) => TOOLS.create_protocol.fn({ name: m[1], commands: m[2].split(/\s*(?:,|;|\bthen\b)\s*/).filter(Boolean) })],
+  [/(list|show|my) protocols/, () => TOOLS.list_protocols.fn()],
+  [/(daily )?briefing|daily report|good morning jarvis|morning report/, () => TOOLS.daily_briefing.fn()],
+  [/(?:switch|change|set)(?: to)?(?: the)? (?:theme|suit|colou?rs?)? ?(?:to )?(arc|mark|stealth|vibranium|hulkbuster|red|blue|black|purple|orange|gold|iron man)(?: theme| suit| mode)?/, (m) => TOOLS.set_theme.fn({ theme: m[1] })],
+  [/party mode|house party|celebrate/, () => TOOLS.party_mode.fn({})],
+  [/clear (?:the )?(?:conversation|chat|screen)|clean slate/, () => TOOLS.clear_conversation.fn()],
+  [/^where am i|^what'?s my location|^find my location/, () => TOOLS.where_am_i.fn()],
   [/^(hi|hello|hey|good (morning|afternoon|evening))\b/, () => pick([`Hello, ${title()}. How may I assist?`, `At your service, ${title()}.`, `Good to see you, ${title()}.`])],
   [/how are you/, () => `All systems operational, ${title()}. Thank you for asking.`],
   [/(who|what) are you|your name/, () => "I am J.A.R.V.I.S., your personal assistant."],
@@ -719,18 +1024,22 @@ const RULES = [
   [/password(?: (\d+))?/, (m) => TOOLS.generate_password.fn({ length: +(m[1] || 16) })],
 ];
 
-async function askOffline(text) {
+// With strict=true, returns null when no rule matches (used by protocols).
+async function askOffline(text, strict = false) {
   const t = text.trim().replace(/[?.]+$/, "").replace(/(?<!\d)!+$/, "");
   for (const [re, action] of RULES) {
     const m = t.match(new RegExp(re.source, "i"));
-    if (m) return String(await action(m));
+    if (!m) continue;
+    const out = await action(m);
+    if (out !== null && out !== undefined) return String(out);
   }
+  if (strict) return null;
   return `I'm afraid that's beyond my offline protocols, ${title()}. Add a Gemini API key in Setup and I can handle any question. Say 'help' for what I can do now.`;
 }
 
-async function ask(text) {
-  if (!settings.gemini_api_key) return askOffline(text);
-  try { return await askGemini(text); } catch (e) {
+async function ask(text, img = null) {
+  if (!settings.gemini_api_key) return img ? "I need a Gemini API key to see images. Add one in Setup." : askOffline(text);
+  try { const r = await askGemini(text, history, img); history = r.history; return r.reply; } catch (e) {
     const msg = String(e.message).toLowerCase();
     let note = "my uplink to Gemini failed";
     if (msg.includes("api key") || msg.includes("api_key") || e.status === 401 || e.status === 403) note = "Gemini rejected the API key (check it in Setup)";
@@ -744,7 +1053,7 @@ async function ask(text) {
 // ======================================================================
 function setState(cls, label) { reactor.className = cls || ""; stateEl.textContent = label || "STANDING BY"; }
 
-function addMsg(kind, text) {
+function addMsg(kind, text, extra = {}) {
   const row = document.createElement("div");
   row.className = "msg " + kind;
   const who = document.createElement("div");
@@ -756,6 +1065,12 @@ function addMsg(kind, text) {
     if (i % 2) { const a = document.createElement("a"); a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener"; body.appendChild(a); }
     else body.appendChild(document.createTextNode(part));
   });
+  if (extra.image) { const im = document.createElement("img"); im.src = extra.image; im.alt = "image"; body.appendChild(im); }
+  if (extra.tools && extra.tools.length) {
+    const tl = document.createElement("div"); tl.className = "tools"; tl.title = "Tools Jarvis used for this answer";
+    for (const n of extra.tools) { const sp = document.createElement("span"); sp.textContent = "⚙ " + n; tl.appendChild(sp); }
+    body.appendChild(tl);
+  }
   row.append(who, body);
   log.appendChild(row);
   log.scrollTop = log.scrollHeight;
@@ -770,13 +1085,18 @@ function pickVoice() {
 }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
-function speak(text) {
+function speak(text, lang = null) {
   return new Promise((resolve) => {
     if (!$("speakToggle").checked || !("speechSynthesis" in window)) return resolve();
     const clean = String(text).replace(/https?:\/\/\S+/g, "link").replace(/[*_`#]/g, "");
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
-    if (voice) u.voice = voice;
+    if (lang) {
+      u.lang = lang;
+      const base = lang.split("-")[0].toLowerCase();
+      const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase() === lang.toLowerCase()) || speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(base));
+      if (v) u.voice = v;
+    } else if (voice) u.voice = voice;
     u.rate = 1.02; u.pitch = 0.9;
     speaking = true;
     stopRecognition();
@@ -787,20 +1107,59 @@ function speak(text) {
   });
 }
 
-async function send(text) {
+let pendingImage = null;
+function setPending(img) {
+  pendingImage = img;
+  $("preview").classList.toggle("on", !!img);
+  if (img) { $("previewImg").src = img.url; $("text").focus(); }
+}
+
+async function send(text, img = pendingImage) {
   text = String(text).trim();
+  if (img && !text) text = "What's in this image?";
   if (!text || busy) return;
   busy = true;
-  addMsg("user", text);
+  setPending(null);
+  addMsg("user", text, { image: img && img.url });
   setState("thinking", "PROCESSING");
+  lastTools = []; foreignSpeech = [];
   let reply;
-  try { reply = await ask(text); } catch (e) { reply = "Something went wrong: " + e.message; }
-  addMsg("jarvis", reply);
+  try { reply = await ask(text, img); } catch (e) { reply = "Something went wrong: " + e.message; }
+  addMsg("jarvis", reply, { tools: [...new Set(lastTools)] });
+  sfx("reply");
   refreshLists();
   busy = false;
   setState();
+  const extra = foreignSpeech; foreignSpeech = [];
   await speak(reply);
+  for (const f of extra) await speak(f.text, f.language);
 }
+
+// ---------- camera, screen, photo buttons ----------
+async function visualButton(capture, question) {
+  if (busy) return;
+  if (!settings.gemini_api_key) { addMsg("alert", "Vision needs a Gemini API key. Add one in Setup."); return; }
+  let img;
+  try { img = await capture(); } catch (e) { addMsg("alert", "Capture cancelled or blocked: " + (e.message || e.name)); return; }
+  const t = $("text").value.trim(); $("text").value = "";
+  send(t || question, img);
+}
+$("camBtn").onclick = () => visualButton(captureCamera, "What am I looking at?");
+$("screenBtn").onclick = () => visualButton(captureScreen, "What's on my screen? Explain it briefly.");
+$("attachBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) setPending(await fileToImage(f)); };
+$("previewClear").onclick = () => setPending(null);
+document.addEventListener("paste", async (e) => {
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));
+  if (f) { e.preventDefault(); setPending(await fileToImage(f)); }
+});
+document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dragging"); });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+document.addEventListener("drop", async (e) => {
+  e.preventDefault(); document.body.classList.remove("dragging");
+  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith("image/"));
+  if (f) setPending(await fileToImage(f));
+});
 
 $("input").addEventListener("submit", (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; send(t); });
 
@@ -854,21 +1213,26 @@ function listen(kind) {
     }
   };
   rec.start();
-  if (kind === "command") { $("mic").classList.add("on"); setState("listening", "LISTENING"); }
+  if (kind === "command") { $("mic").classList.add("on"); setState("listening", "LISTENING"); sfx("listen"); }
   else stateEl.textContent = 'SAY "JARVIS…"';
 }
 
 function resumeWake() { if ($("wakeToggle").checked && !speaking && !busy && !rec) listen("wake"); }
 
 $("mic").onclick = () => (rec && mode === "command") ? stopRecognition() : listen("command");
-reactor.onclick = () => listen("command");
-reactor.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen("command"); } };
+function stopSpeaking() { if (speaking) { speechSynthesis.cancel(); return true; } return false; }
+reactor.onclick = () => { if (!stopSpeaking()) listen("command"); };
+reactor.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!stopSpeaking()) listen("command"); } };
 $("wakeToggle").onchange = (e) => { if (e.target.checked) listen("wake"); else { stopRecognition(); setState(); } };
-document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.code === "Space") { e.preventDefault(); listen("command"); } });
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.code === "Space") { e.preventDefault(); listen("command"); }
+  if (e.key === "Escape") { stopSpeaking(); if (rec && mode === "command") stopRecognition(); }
+});
 
 // ---------- side panel ----------
-const CHIPS = ["What's the weather?", "Today's news", "What's on my to-do list?", "Tell me a joke",
-  "Set a timer for 5 minutes", "System status", "Open YouTube", "What can you do?"];
+const CHIPS = ["Daily briefing", "What am I looking at?", "What's the weather?", "Today's news",
+  "Set a timer for 5 minutes", "Switch to Mark theme", "Draw an Iron Man suit made of pizza", "Say good luck in Japanese",
+  "What's on my to-do list?", "Tell me a joke", "System status", "What can you do?"];
 CHIPS.forEach((c) => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); $("chips").appendChild(b); });
 
 function refreshLists() {
@@ -876,6 +1240,19 @@ function refreshLists() {
   $("notes").textContent = TOOLS.list_notes.fn();
   $("reminders").textContent = TOOLS.list_reminders.fn();
 }
+
+function updateCountdown() {
+  const now = Date.now(), next = store.get("reminders", []).filter((r) => r.at > now).sort((a, b) => a.at - b.at)[0];
+  const ring = $("timerRing");
+  if (!next || next.at - now > 86400000) { $("countdown").textContent = ""; ring.classList.remove("on"); return; }
+  const left = Math.ceil((next.at - now) / 1000), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
+  const clock = (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(sec).padStart(2, "0");
+  $("countdown").textContent = `⏱ ${next.message.toUpperCase()} IN ${clock}`;
+  const total = next.created ? next.at - next.created : 0;
+  if (total > 0) { ring.classList.add("on"); ring.style.strokeDashoffset = String(603.2 * (1 - (next.at - now) / total)); }
+  else ring.classList.remove("on");
+}
+setInterval(updateCountdown, 1000);
 
 function tick() {
   const d = new Date();
@@ -887,6 +1264,7 @@ setInterval(tick, 1000); tick();
 // ---------- reminders fire while this page is open ----------
 let alertQueue = Promise.resolve();
 function checkReminders() {
+  if ($("boot")) return; // wait until Jarvis has been started
   const now = Date.now(), items = store.get("reminders", []);
   const due = items.filter((r) => r.at <= now);
   if (!due.length) return;
@@ -895,6 +1273,7 @@ function checkReminders() {
   for (const r of due) {
     const msg = `Reminder: ${r.message}` + (now - r.at > 60000 ? " (this was due while Jarvis was closed)" : "");
     addMsg("alert", msg);
+    sfx("alert");
     if ("Notification" in window && Notification.permission === "granted") new Notification("J.A.R.V.I.S.", { body: msg });
     alertQueue = alertQueue.then(() => speak(`Pardon the interruption, ${title()}. ${msg}`));
   }
@@ -928,20 +1307,63 @@ $("settings").addEventListener("close", () => {
   addMsg("jarvis", `Settings saved. Brain: ${settings.gemini_api_key ? "Gemini AI" : "offline mode"}.`);
 });
 $("resetBtn").onclick = () => { history = []; log.replaceChildren(); addMsg("jarvis", "Conversation cleared, " + title() + "."); };
+for (const [k, v] of Object.entries(THEMES)) { const o = document.createElement("option"); o.value = k; o.textContent = v; $("themeSel").appendChild(o); }
+$("themeSel").onchange = (e) => applyTheme(e.target.value);
+
+// ---------- installable app (works when served over https, e.g. GitHub Pages) ----------
+let installPrompt = null;
+if (location.protocol === "https:") {
+  const link = document.createElement("link"); link.rel = "manifest"; link.href = "manifest.json"; document.head.appendChild(link);
+  const icon = document.createElement("link"); icon.rel = "icon"; icon.href = "icon-192.png"; document.head.appendChild(icon);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("installBtn").hidden = false; });
+  $("installBtn").onclick = async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $("installBtn").hidden = true; };
+}
 
 // ---------- start up ----------
 (function boot() {
+  const firstRun = store.get("settings", null) === null;
+  if (store.get("protocols", null) === null) store.set("protocols", DEFAULT_PROTOCOLS);
+  applyTheme(settings.theme);
   showStatus();
   refreshLists();
-  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-  const h = tzParts().h;
-  const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
-  let greet = `Good ${part}, ${settings.user_name || title()}. J.A.R.V.I.S. online and at your service.`;
-  if (!settings.gemini_api_key) greet += " I'm in offline mode. Click SETUP and add a free Gemini API key to unlock my full intelligence.";
-  addMsg("jarvis", greet);
-  addMsg("jarvis", "Tip: click the reactor or press Ctrl+Space to talk, or turn on the \"Hey Jarvis\" wake word.");
-  checkReminders();
-  if (!store.get("settings", null)) openSettings(); // first run
+  renderProtocols();
+  updateCountdown();
+  let started = false;
+  // Browsers only allow sound and speech after a click, so the boot screen waits for one.
+  async function start() {
+    if (started) return;
+    started = true;
+    $("bootHint").textContent = "";
+    sfx("boot");
+    const lines = [
+      "> Initializing J.A.R.V.I.S. core systems...",
+      `> Loading ${Object.keys(TOOLS).length} tool modules ............ OK`,
+      `> Neural link: ${settings.gemini_api_key ? "Gemini AI .............. ONLINE" : "offline protocols ....... STANDBY"}`,
+      `> Voice synthesis ...................... ${"speechSynthesis" in window ? "OK" : "N/A"}`,
+      `> Speech recognition ................... ${SR ? "OK" : "N/A"}`,
+      `> Memory banks: ${store.get("memory", []).length} facts, ${Object.keys(store.get("protocols", {})).length} protocols`,
+      `> Clock synced to US Eastern (${tzName()})`,
+      "> All systems online.",
+    ];
+    for (const line of lines) { $("bootlog").textContent += line + "\n"; await new Promise((r) => setTimeout(r, 170)); }
+    await new Promise((r) => setTimeout(r, 350));
+    $("boot").classList.add("done");
+    setTimeout(() => $("boot").remove(), 700);
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+    const h = tzParts().h;
+    const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+    let greet = `Good ${part}, ${settings.user_name || title()}. J.A.R.V.I.S. online and at your service.`;
+    if (!settings.gemini_api_key) greet += " I'm in offline mode. Click SETUP and add a free Gemini API key to unlock my full intelligence.";
+    addMsg("jarvis", greet);
+    addMsg("jarvis", "Tip: click the reactor or press Ctrl+Space to talk, 📷 to show me something, or say \"initiate study protocol\". Press Esc to stop me talking.");
+    checkReminders();
+    if (firstRun) openSettings();
+    else speak(greet);
+  }
+  $("boot").addEventListener("click", start);
+  $("boot").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") start(); });
+  $("boot").focus();
 })();
 </script>
 </body>

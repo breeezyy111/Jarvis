@@ -22,6 +22,37 @@
 
 Weather, news, search and other information use free services that need no extra accounts. Gemini is the only key you need.
 
+## Live demo
+
+**https://breeezyy111.github.io/Jarvis/**: open it in Chrome, click to initialize, and add your Gemini key under ⚙ SETUP. Click **⤓ INSTALL APP** to put Jarvis in the Chromebook launcher like a real app.
+
+### Browser edition highlights
+
+| Feature | Try saying |
+|---|---|
+| **Vision**: sees through your webcam, reads your screen, understands photos you drop or paste in | "What am I holding?" · 📷 · 🖥 · 📎 |
+| **Protocols**: Iron Man-style multi-step voice macros you can create by voice | "Initiate study protocol" · "Create a protocol called gaming: open youtube, set a timer for 60 minutes" |
+| **Daily briefing**: time, weather, reminders, to-dos and top news in one go | "Good morning Jarvis" / "Daily briefing" |
+| **Suit themes**: Arc Reactor, Mark (red & gold), Stealth, Vibranium, Hulkbuster | "Switch to Mark theme" |
+| **Image generation** | "Draw an Iron Man suit made of pizza" |
+| **Speaks other languages** with native voices | "How do you say good luck in Japanese?" |
+| **Location aware**: weather where you are | "Where am I?" · "What's the weather?" |
+| **Live tool display**: every answer shows which tools the AI used (⚙ chips) | |
+| **Boot sequence, sound effects, party mode**, and a timer countdown ring on the reactor | "House party protocol" |
+| **Installable and works offline** (PWA) | |
+
+Shortcuts: **Ctrl+Space** talk · **Esc** stop talking · click the reactor while Jarvis speaks to interrupt.
+
+### 2-minute demo script
+
+1. Click to initialize: the boot sequence plays and Jarvis greets you by name.
+2. "Good morning Jarvis" gives the daily briefing.
+3. Hold up an object: "Jarvis, what am I holding?" It looks through the camera.
+4. "Initiate study protocol": theme change, Classroom, 25-minute timer and music, all in one command.
+5. "Remember that my science teacher is Mr. Lee", then "Who's my science teacher?"
+6. "Draw an Iron Man suit made of pizza"
+7. "House party protocol" for the finale.
+
 ## Quick start: no install, no Linux, no terminal
 
 All of Jarvis also comes as **one file, [`Jarvis.html`](Jarvis.html)**, that runs entirely inside Chrome. Use it if Linux is blocked on your Chromebook (common on school Chromebooks).
